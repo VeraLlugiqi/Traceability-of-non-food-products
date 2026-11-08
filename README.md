@@ -269,4 +269,8 @@ When a quality inspection fails, the normal distribution process stops. When a c
 
 *Figure 4. Activity diagram showing the main stages of laptop batch traceability.*
 
----
+### Requirements documentation
+
+The functional and non-functional requirements of the proposed system are documented separately to keep the main README focused on the project's design, architecture, and implementation.
+
+These requirements provide a reference for the development and testing of the application.
