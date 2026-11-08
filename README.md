@@ -1,2 +1,272 @@
-# Traceability-of-non-food-products
-Blockchain
+# Blockchain-based laptop traceability system
+
+This project focuses on developing a blockchain-based application for tracking laptop computers throughout the supply chain, from manufacturing and quality inspection to distribution, retail, and final product verification.
+
+The main idea is to create a shared and verifiable record of the important activities that take place as products move between different organizations. Instead of relying on separate records maintained by each participant, the system will allow authorized organizations to register and access relevant information through a common platform.
+
+The project combines blockchain technology, smart contracts, and a web application to demonstrate how product traceability can be implemented in a practical supply chain scenario.
+
+The initial implementation will focus on laptop batches, while also maintaining individual serial numbers to identify the devices belonging to each batch.
+
+## 1. Project overview
+
+Product traceability is an important part of supply chain management, particularly for electronic devices that pass through several organizations before reaching customers. A laptop may be manufactured by one company, inspected by another, transported through a distributor, and eventually delivered to a retailer. During this process, information about its origin, quality, and movement is recorded at different stages.
+
+The proposed system aims to bring these records together by using blockchain as a shared source of traceability information. Each participating organization will have a defined role and will only be allowed to perform operations relevant to its responsibilities. For example, manufacturers will register new product batches, independent quality inspectors will record inspection results, and distributors and retailers will confirm the receipt of products.
+
+The system will also provide a public verification feature. By scanning a QR code, a consumer will be able to access information about a laptop's origin, quality inspection, and recorded supply chain history.
+
+The purpose of the project is not to replace an entire supply chain management platform. Instead, it focuses on the activities where having a shared, verifiable record can improve transparency and make product information easier to verify.
+
+## 2. Phase 1 – Idea and analysis
+
+The first phase focuses on understanding the problem, identifying the participants involved, and defining how the proposed system should operate.
+
+Before moving to smart contract development, it is necessary to establish the main requirements and describe the interactions between organizations. This phase therefore includes the problem definition, project objectives, scope, stakeholder analysis, use cases, and the overall business process.
+
+The diagrams and requirements developed during this phase will serve as the foundation for the technical architecture and implementation in the following phases.
+
+### 2.1 Problem definition
+
+The supply chain of electronic products involves several independent participants, each responsible for a different part of the process. Manufacturers, quality inspection organizations, distributors, and retailers may use different systems to manage their information. As a result, product records can become fragmented, making it difficult to obtain a complete overview of a product's history.
+
+For example, a manufacturer may maintain information about the production date and batch details, while a quality inspection organization stores its inspection results separately. A distributor may record shipment and delivery information in another system, and the retailer may only have access to the information received from the distributor.
+
+Although each organization may maintain accurate internal records, verifying the complete history of a product often requires collecting information from multiple sources. This can make the process time-consuming and create inconsistencies when records are incomplete or do not match.
+
+Another challenge is determining who was responsible for a product at a particular stage. Without a shared record of custody transfers, it may be difficult to confirm when a batch was transferred, which organization received it, and whether the transfer was properly acknowledged.
+
+Traditional centralized databases can address many of these problems, particularly when all participants agree to use and trust the same system. However, in supply chains involving independent organizations, the question of who controls the records and who can modify them becomes important.
+
+This project explores the use of blockchain to maintain a shared and verifiable history of product-related events. The proposed approach does not assume that blockchain guarantees the accuracy of information entered by participants. Instead, it focuses on making recorded actions traceable, restricting modifications through defined permissions, and preserving a reliable history of transactions.
+
+### 2.2 Project objectives
+
+The main objective of this project is to design and develop a blockchain-based application that supports the traceability of laptop computers throughout the supply chain.
+
+The system should allow participating organizations to register important product information, record quality inspections, manage custody transfers, and retrieve the history of a product batch. It should also make selected information available to consumers through a public verification interface.
+
+To achieve this objective, the project will focus on the following goals:
+
+1. **Organization management:** Establish a registry of participating organizations and assign appropriate permissions based on their responsibilities.
+
+2. **Product registration:** Allow authorized manufacturers to register laptop batches using unique identifiers and relevant product information.
+
+3. **Quality inspection:** Enable independent quality inspectors to record inspection results and associate supporting documentation with registered batches.
+
+4. **Custody management:** Provide a controlled process for transferring product custody between manufacturers, distributors, and retailers.
+
+5. **Traceability:** Maintain an accessible history of significant events associated with each product batch, including its creation, inspection, and confirmed transfers.
+
+6. **Product verification:** Allow consumers to retrieve product information through a QR code without requiring access to administrative functions.
+
+7. **Security and authorization:** Prevent unauthorized organizations from creating batches, recording inspections, or transferring products.
+
+8. **System integration:** Combine blockchain functionality with a web interface and supporting off-chain services for accessing historical data and inspection documents.
+
+These objectives will guide the design of the smart contracts and application components in the following development phases.
+
+### 2.3 Project scope
+
+The project focuses on the traceability of laptop computers as an example of non-food products. Laptops were selected because they are commonly identified by individual serial numbers and can pass through several organizations before reaching the final customer.
+
+The system will use a batch-based tracking approach. A batch represents a group of laptops produced and managed together, identified by a unique batch ID. Each laptop within the batch will also have an individual serial number.
+
+For example, a manufacturer may create a batch identified as `LAP-2026-001`, containing 100 laptops of the same model. The system will associate the individual serial numbers with this batch, allowing a specific laptop to be linked to the corresponding production and supply chain records.
+
+Rather than creating separate blockchain custody transactions for every laptop, the system will record custody transfers at batch level. This approach reduces the number of transactions while still allowing consumers to identify the batch associated with a particular device.
+
+The first version of the system will assume that batches are transferred as complete units. Partial transfers, where a batch is divided between multiple distributors or retailers, will not be supported. This limitation keeps the custody management process clear and allows the project to focus on the main blockchain functionality.
+
+The scope includes organization registration, batch creation, quality inspection, custody transfers, traceability history, and public product verification.
+
+Features such as online payments, warranty claims, inventory forecasting, and detailed shipment tracking are outside the scope of the initial implementation.
+
+The project will use simulated organizations and product information for development and testing purposes.
+
+### 2.4 Stakeholders and roles
+
+The proposed system involves four organizational roles that represent the main participants in the supply chain. Each role is responsible for specific activities and has different permissions within the application.
+
+In addition to these organizations, the system includes an administrator responsible for managing participation and consumers who access publicly available information.
+
+#### Manufacturer
+
+The manufacturer is responsible for registering laptop batches and providing the initial product information.
+
+When creating a batch, the manufacturer enters details such as the batch identifier, laptop model, quantity, manufacturing date, and associated serial numbers. Once the batch has been registered, the manufacturer becomes its initial custodian.
+
+After the batch passes quality inspection, the manufacturer can initiate a transfer to an authorized distributor. The manufacturer cannot directly complete the transfer on behalf of the receiving organization, since the distributor must confirm receipt.
+
+#### Quality inspector
+
+The quality inspector is an independent organization responsible for evaluating product batches before they enter the distribution process.
+
+Its main responsibility is to record whether a batch has passed or failed the required quality inspection. The inspection result can be associated with a supporting report, which will be stored outside the blockchain and referenced by the system.
+
+Separating quality inspection from manufacturing introduces an additional level of responsibility and makes the inspection process more transparent. A batch that fails inspection cannot proceed to distribution.
+
+#### Distributor
+
+The distributor is responsible for receiving approved laptop batches from manufacturers and transferring them to retailers.
+
+When a manufacturer initiates a custody transfer, the distributor must confirm receipt before becoming the current custodian. Once the transfer has been accepted, the distributor can initiate another transfer to an authorized retailer.
+
+The distributor cannot transfer a batch that it has not yet received or does not currently hold.
+
+#### Retailer
+
+The retailer represents the final organizational participant in the supply chain.
+
+Its main responsibility is to receive laptop batches from distributors and confirm their arrival. After accepting the transfer, the retailer becomes the current custodian of the batch.
+
+At this stage, the product information can be made available to consumers through the public verification interface.
+
+#### System administrator
+
+The system administrator manages the registration and authorization of participating organizations.
+
+The administrator can register new organizations, assign organizational roles, and activate or deactivate their authorization status.
+
+These permissions are intended to control access to system functions. The administrator is not automatically responsible for manufacturing, inspecting, or transferring products.
+
+#### Consumer
+
+The consumer interacts with the system through a public verification page.
+
+By scanning a QR code or entering a product identifier, the consumer can access information about the corresponding laptop batch, including its origin, quality inspection status, and recorded supply chain history.
+
+Consumers do not need permission to modify blockchain data and cannot perform operations reserved for participating organizations.
+
+### 2.5 Use case analysis
+
+The use case analysis describes the main interactions between the actors and the proposed application.
+
+Ten use cases have been identified and organized into three diagrams. This division makes it easier to understand the responsibilities of different participants without placing all interactions in a single, overly complex diagram.
+
+The use cases cover organization management, product registration, quality inspection, custody transfers, and the retrieval and verification of product information.
+
+#### 2.5.1 Organization and product management
+
+The first diagram focuses on the initial activities required to operate the system.
+
+The system administrator is responsible for registering participating organizations and managing their authorization status. These operations determine which organizations are permitted to interact with the application and what responsibilities they have.
+
+The manufacturer is responsible for creating new laptop batches. Batch registration establishes the initial product record and provides the information needed for subsequent inspections and custody transfers.
+
+The diagram includes three use cases:
+
+- **UC-01 – Register organization:** Register a new participating organization and assign its role.
+- **UC-02 – Manage organization status:** Activate or deactivate an organization's authorization.
+- **UC-03 – Create product batch:** Register a new batch of laptops with its associated product information.
+
+![Organization and product management use case diagram](diagrams/Organization%20&%20Product%20Management.png)
+
+*Figure 1. Use case diagram for organization and product management.*
+
+#### 2.5.2 Quality and custody management
+
+The second diagram represents the operations involved in quality inspection and product custody transfers.
+
+An independent quality inspector evaluates registered batches and records the inspection results. Only batches that pass the required inspection are eligible for distribution.
+
+Custody transfers follow a two-step process. The current custodian initiates a transfer, and the designated recipient confirms acceptance. This ensures that custody is not changed solely by the sender.
+
+The manufacturer initiates the first transfer to the distributor. After accepting the batch, the distributor becomes its current custodian and may initiate the next transfer to the retailer. The retailer must then confirm receipt.
+
+The diagram includes three use cases:
+
+- **UC-04 – Record quality inspection:** Record the result of an inspection performed on a registered batch.
+- **UC-05 – Initiate custody transfer:** Allow the current custodian to request a transfer to the next authorized organization.
+- **UC-06 – Accept custody transfer:** Allow the designated recipient to confirm receipt and complete the transfer.
+
+![Quality and custody management use case diagram](diagrams/Quality%20&%20Custody%20Management.png)
+
+*Figure 2. Use case diagram for quality inspection and custody management.*
+
+#### 2.5.3 Traceability and verification
+
+The third diagram focuses on retrieving product information and verifying the history of a laptop batch.
+
+Authorized organizations can access batch details and recorded supply chain events. This allows participants to review the current status of a batch and confirm previous activities.
+
+Consumers can use the public verification functionality to retrieve selected product information. A QR code provides a convenient way to open the verification page without manually entering a batch identifier.
+
+The system will also provide access to quality inspection certificates or reports associated with a batch.
+
+The diagram includes four use cases:
+
+- **UC-07 – View batch details:** Retrieve information about a registered laptop batch.
+- **UC-08 – View traceability history:** Display the chronological history of recorded batch events.
+- **UC-09 – Verify product via QR code:** Access the public verification page using a QR code.
+- **UC-10 – View quality certificate:** Retrieve the inspection report or its associated document reference.
+
+![Traceability and verification use case diagram](diagrams/Traceability%20&%20Verification.png)
+
+*Figure 3. Use case diagram for product traceability and verification.*
+
+### 2.6 Business process analysis
+
+The proposed business process describes how a laptop batch moves through the supply chain, starting with its registration by the manufacturer and ending with product verification by the consumer.
+
+The process consists of five main stages. Each stage involves specific activities and responsibilities, while certain actions depend on the successful completion of previous steps.
+
+#### Stage 1 – Manufacturing
+
+The process begins when an authorized manufacturer registers a new batch of laptops.
+
+The manufacturer provides the batch identifier, product model, quantity, manufacturing date, and individual serial numbers. The system creates the batch record and assigns the manufacturer as the initial custodian.
+
+At this stage, the batch has not yet been approved for distribution. It must first undergo quality inspection.
+
+#### Stage 2 – Quality inspection
+
+An independent quality inspector evaluates the registered batch and records the inspection result.
+
+If the batch passes inspection, it becomes eligible for distribution. If the inspection fails, the batch is marked as rejected and cannot proceed through the normal transfer process.
+
+This decision ensures that the system distinguishes between registered products and products that have been approved to continue through the supply chain.
+
+#### Stage 3 – Distribution
+
+After a batch has passed quality inspection, the manufacturer can initiate a custody transfer to a registered distributor.
+
+The transfer request identifies the receiving organization but does not immediately change the current custodian.
+
+The distributor must review the pending transfer and confirm receipt. Until this confirmation takes place, the transfer remains pending and the manufacturer remains the current custodian.
+
+Once the distributor accepts the transfer, the system updates the custody information and records the completed transfer as part of the batch history.
+
+#### Stage 4 – Retail
+
+The distributor can initiate a new custody transfer to an authorized retailer.
+
+As in the previous stage, the transfer must be accepted by the designated recipient. The retailer reviews the pending transfer and confirms receipt.
+
+After acceptance, the retailer becomes the current custodian. The system records this event, preserving the sequence of custody changes from the manufacturer to the distributor and finally to the retailer.
+
+#### Stage 5 – Consumer verification
+
+The final stage focuses on making product information accessible to consumers.
+
+A consumer can scan a QR code associated with a laptop or its batch. The code opens a public verification page that retrieves the corresponding product information.
+
+The page displays relevant details such as the product model, manufacturing information, quality inspection status, and recorded custody history.
+
+The consumer can also access the associated quality inspection certificate when the document is available.
+
+This functionality provides a way to verify the recorded origin and movement of a laptop without requiring the consumer to interact directly with blockchain transactions.
+
+#### Business process diagram
+
+The following activity diagram illustrates the overall process and the decisions that determine how a batch moves between the different stages.
+
+It includes the quality inspection decision, the confirmation of custody transfers, and the final verification process.
+
+When a quality inspection fails, the normal distribution process stops. When a custody transfer has not yet been accepted, the transfer remains pending until the designated recipient confirms receipt.
+
+![Business process activity diagram](diagrams/Business%20Process%20Diagram.png)
+
+*Figure 4. Activity diagram showing the main stages of laptop batch traceability.*
+
+---
