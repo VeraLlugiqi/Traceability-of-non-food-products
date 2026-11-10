@@ -274,3 +274,53 @@ When a quality inspection fails, the normal distribution process stops. When a c
 The functional and non-functional requirements of the proposed system are documented separately to keep the main README focused on the project's design, architecture, and implementation.
 
 These requirements provide a reference for the development and testing of the application.
+## 3. System architecture
+
+The proposed system follows a hybrid Web2–Web3 architecture that combines a web application, Ethereum smart contracts, a backend API, and off-chain document storage. This approach allows organizations to manage laptop batches and record supply chain activities on the blockchain, while providing consumers with access to product verification information.
+
+The architecture is designed to separate user interaction, business logic, blockchain operations, and document storage. The main components and their connections are illustrated in the following diagram.
+
+![System architecture diagram](diagrams/system-architecture.png)
+
+### 3.1. Main system components
+
+**Web application (React)**
+
+The frontend provides the user interface for manufacturers, quality inspectors, distributors, retailers, and consumers. Authorized participants can register laptop batches, record quality inspections, manage custody transfers, and view traceability information. Consumers can access public product information through QR code verification without connecting a cryptocurrency wallet.
+
+**MetaMask**
+
+MetaMask allows authorized participants to connect their Ethereum wallets and sign blockchain transactions. Actions that modify blockchain data, such as registering a batch or accepting a custody transfer, require transaction confirmation through the connected wallet.
+
+**Ethereum blockchain and smart contracts**
+
+The blockchain maintains the records of registered laptop batches, quality inspection results, custody changes, and related events. The system uses two interconnected smart contracts:
+
+- **ParticipantRegistry:** Manages registered organizations, their assigned roles, and authorization status.
+- **ProductTraceability:** Manages laptop batches, quality inspection records, custody transfers, and traceability history. It communicates with ParticipantRegistry to verify whether an organization is authorized to perform a particular operation.
+
+The contracts are developed and tested on a local Ethereum network before deployment to the Sepolia test network.
+
+**Ethereum RPC connection**
+
+The RPC connection enables communication between the application components and the Ethereum network. The frontend can retrieve blockchain data, MetaMask submits signed transactions, and the backend accesses smart contract information and emitted events.
+
+**Backend API (Node.js / Express)**
+
+The backend provides API endpoints for retrieving product history and verification information. It communicates with the Ethereum network to access blockchain records and events, and integrates with IPFS to manage supporting documents.
+
+**IPFS (off-chain storage)**
+
+IPFS is used to store supporting documents, such as quality inspection reports, outside the blockchain. References to these documents are associated with the corresponding inspection records, allowing users to retrieve supporting evidence without storing entire files on-chain.
+
+### 3.2. System communication and data flow
+
+The system supports two main types of interaction: blockchain transactions performed by authorized organizations and read-only access to product information.
+
+When an authorized participant performs an operation, the frontend communicates with MetaMask to request transaction signing. The signed transaction is submitted to the Ethereum network through an RPC connection. The relevant smart contract validates the participant's permissions and the operation's conditions before updating the blockchain state.
+
+For operations involving quality inspection documents, the supporting report is stored in IPFS, while its reference is recorded in the traceability system.
+
+When a consumer scans a product's QR code, the web application retrieves the corresponding traceability information through the backend API or blockchain read operations. This allows consumers to review the product's recorded history and quality inspection information without signing a transaction.
+
+By combining blockchain records with off-chain document storage and a conventional backend API, the architecture supports transparent product traceability while keeping the application manageable for development and testing.
