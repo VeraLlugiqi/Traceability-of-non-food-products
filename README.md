@@ -269,6 +269,41 @@ When a quality inspection fails, the normal distribution process stops. When a c
 
 *Figure 4. Activity diagram showing the main stages of laptop batch traceability.*
 
+## 3. Development setup
+
+The repository is organized by component. The smart contracts live in `smart-contracts/`; the backend and frontend will be added as sibling folders.
+
+**Prerequisites:** Node.js 22+ and npm.
+
+```bash
+cd smart-contracts
+npm install
+cp .env.example .env   # only needed for Sepolia; use a throwaway test wallet, never a real key
+npx hardhat compile
+npx hardhat test
+npx hardhat coverage
+```
+
+Run a local deployment:
+
+```bash
+npx hardhat node                    # terminal 1
+npm run deploy:local                # terminal 2
+```
+
+### Implementation status
+
+| Component | Status |
+| --- | --- |
+| `ParticipantRegistry` (UC-01, UC-02, FR-01 to FR-03, NFR-01) | Implemented and tested |
+| `ProductTraceability` (UC-03 to UC-10) | Planned |
+| Backend API / event indexer, IPFS, dApp | Planned |
+
+## 4. Third-party libraries
+
+- [Hardhat](https://hardhat.org/) and `@nomicfoundation/hardhat-toolbox` (ethers v6, Chai, TypeChain) for compiling, testing and deploying.
+- [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5 (`Ownable`) for administrator access control.
+
 ### Requirements documentation
 
 The functional and non-functional requirements of the proposed system are documented separately to keep the main README focused on the project's design, architecture, and implementation.
