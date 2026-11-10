@@ -324,3 +324,68 @@ For operations involving quality inspection documents, the supporting report is 
 When a consumer scans a product's QR code, the web application retrieves the corresponding traceability information through the backend API or blockchain read operations. This allows consumers to review the product's recorded history and quality inspection information without signing a transaction.
 
 By combining blockchain records with off-chain document storage and a conventional backend API, the architecture supports transparent product traceability while keeping the application manageable for development and testing.
+
+## 4. Data model
+
+The data model defines how information about organizations, laptop batches, quality inspections, and custody transfers is structured and connected within the system. It supports batch-level traceability while allowing individual laptops to be identified through their unique serial numbers.
+
+The model consists of five main entities, as illustrated in the following diagram.
+
+![Data model diagram](diagrams/ER%20Diagram.png)
+
+### 4.1. Main data entities
+
+**Organization**
+
+The Organization entity represents participants in the supply chain, including manufacturers, quality inspectors, distributors, and retailers. Each organization is identified by its Ethereum wallet address and has an assigned role and authorization status.
+
+The organization information is managed by the `ParticipantRegistry` smart contract.
+
+**LaptopBatch**
+
+LaptopBatch represents a group of laptops registered by a manufacturer. Each batch has a unique identifier, laptop model, quantity, manufacturer address, current custodian, status, and creation timestamp.
+
+The batch is the main unit of traceability. Custody transfers and quality inspections are associated with the batch rather than individual laptops.
+
+**LaptopSerial**
+
+LaptopSerial connects each unique laptop serial number to its corresponding batch. This allows consumers to identify the batch associated with a specific laptop and retrieve its recorded history.
+
+Although laptops are individually identifiable, custody transfers are performed at the batch level.
+
+**QualityInspection**
+
+QualityInspection stores information about the quality assessment of a batch. It includes the inspector's wallet address, inspection result, timestamp, and a reference to the supporting inspection report.
+
+The inspection result is recorded on the blockchain, while the report itself is stored in IPFS.
+
+**CustodyTransfer**
+
+CustodyTransfer represents the movement of a laptop batch between organizations. Each transfer records the sender, intended recipient, associated batch, transfer status, and relevant timestamps.
+
+A transfer is initiated by the current custodian and must be accepted by the designated recipient before the batch's custodian is updated. This ensures that custody changes are confirmed and traceable.
+
+### 4.2. Entity relationships
+
+The entities are connected through the following relationships:
+
+- One organization can manufacture multiple laptop batches.
+- One laptop batch can contain multiple uniquely identified laptops.
+- One organization acting as a quality inspector can perform multiple inspections.
+- One laptop batch can have multiple inspection records.
+- One laptop batch can have multiple custody transfers throughout its lifecycle.
+- Organizations can participate in multiple custody transfers as senders or recipients.
+
+These relationships allow the system to maintain a consistent connection between each batch, its manufacturer, inspection records, individual laptop identifiers, and custody history.
+
+### 4.3. On-chain and off-chain data storage
+
+The system uses both blockchain and off-chain storage.
+
+The blockchain stores essential information such as registered organizations, batch details, serial-to-batch associations, inspection results, current custody information, and transaction events. This information is managed through the `ParticipantRegistry` and `ProductTraceability` smart contracts.
+
+IPFS is used to store supporting documents, particularly quality inspection reports. Instead of storing complete documents on the blockchain, the system records their IPFS content identifiers (CIDs), which can be used to retrieve the corresponding files.
+
+This separation reduces unnecessary blockchain storage while preserving references to the supporting documents.
+
+The data structures presented in this section are logical representations. Their final implementation in Solidity will be defined in the smart contract design and development stages.
