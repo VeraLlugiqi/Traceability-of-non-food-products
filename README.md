@@ -271,7 +271,7 @@ When a quality inspection fails, the normal distribution process stops. When a c
 
 ## 3. Development setup
 
-The repository is organized by component. The smart contracts live in `smart-contracts/`; the backend and frontend will be added as sibling folders.
+The repository is organized by component. Smart contracts live in `smart-contracts/`, the read API lives in `backend/`, and the frontend will be added as a sibling folder.
 
 **Prerequisites:** Node.js 22+ and npm.
 
@@ -284,12 +284,46 @@ npx hardhat test
 npx hardhat coverage
 ```
 
-Run a local deployment:
+Run a local chain and deploy the contracts:
 
 ```bash
-npx hardhat node                    # terminal 1
-npm run deploy:local                # terminal 2
+npx hardhat node                    # terminal 1 — RPC at http://127.0.0.1:8545
+npm run deploy:local                # terminal 2 — prints the addresses for backend/.env
 ```
+
+Restarting `hardhat node` clears the chain, so deploy again and update `backend/.env` with the new addresses.
+
+### Backend API
+
+The API is read-only. It does not submit blockchain transactions, serve the React app, generate QR codes, or upload inspection reports.
+
+```bash
+cd backend
+npm install
+cp .env.example .env   # set RPC_URL and the two contract addresses; never commit .env
+npm test
+npx tsc --noEmit
+npm run dev            # http://localhost:3001
+```
+
+`RPC_URL`, `PARTICIPANT_REGISTRY_ADDRESS`, and `PRODUCT_TRACEABILITY_ADDRESS` come from the environment. Against the local node they are `http://127.0.0.1:8545` and the addresses printed by `npm run deploy:local`. The API reads contract state through that RPC connection. History is loaded from the contracts, not from a separate event index. Timestamps in responses are Unix seconds.
+
+
+To verify the real RPC connection, compile the contracts and keep `npx hardhat node` running in `smart-contracts/`. Then, from `backend/`, run:
+
+```bash
+npm run test:integration
+```
+
+This separate integration test uses `http://127.0.0.1:8545` (chain ID `31337`), deploys fresh contracts with unlocked Hardhat accounts, and creates its own batch. It checks all three HTTP endpoints, inspection data, pending and accepted custody transfers through the retailer, missing-record `404` responses, and a wrong-contract `502` response. It does not need `backend/.env` or a separate deployment. Run it only against a development node. `npm test` runs the tests with a simulated gateway; `npm run typecheck` checks TypeScript.
+
+| Method | Path | Response |
+| --- | --- | --- |
+| `GET` | `/api/serials/:serialNumber` | Public product data for that laptop: batch, model, quantity, dates, status, custody stage, manufacturer, custodian, and the latest inspection reference |
+| `GET` | `/api/batches/:batchId` | Batch details, serial numbers, status, custodian, and current custody stage |
+| `GET` | `/api/batches/:batchId/history` | Batch creation, inspections, and transfers ordered by time. Accepted transfers are placed at their acceptance time; a pending transfer is placed at its initiation time |
+
+Missing serial numbers and batch IDs return `404`. A blank identifier returns `400`. If the RPC node cannot be reached, the API returns `503`. A contract call that fails for another reason, such as a wrong address, returns `502`. The response body is `{ "error": "..." }` and includes `serialNumber` or `batchId` when those identify the missing record. Report references are returned as stored on-chain; the API does not fetch the file.
 
 ### Implementation status
 
@@ -297,7 +331,8 @@ npm run deploy:local                # terminal 2
 | --- | --- |
 | `ParticipantRegistry` (UC-01, UC-02, FR-01 to FR-03, NFR-01) | Implemented and tested |
 | `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
-| Backend API / event indexer, IPFS document storage, dApp (UC-09 and report-file retrieval for UC-10) | Planned |
+| Read API in `backend/` (serial, batch, and history) | Implemented and tested |
+| IPFS document storage, dApp, QR page (UC-09), and report-file retrieval (UC-10) | Planned |
 
 `ProductTraceability` stores each inspection report reference (for example an IPFS CID). Serving the QR verification page (UC-09) and retrieving the report file itself (UC-10) still belong to the web application and off-chain storage.
 
@@ -305,13 +340,15 @@ npm run deploy:local                # terminal 2
 
 - [Hardhat](https://hardhat.org/) and `@nomicfoundation/hardhat-toolbox` (ethers v6, Chai, TypeChain) for compiling, testing and deploying.
 - [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5 (`Ownable`) for administrator access control.
+- [Express](https://expressjs.com/) and [ethers v6](https://docs.ethers.org/v6/) in `backend/` for the read-only traceability API.
 
 ### Requirements documentation
 
-The functional and non-functional requirements of the proposed system are documented separately to keep the main README focused on the project's design, architecture, and implementation.
+The functional and non-functional requirements of the proposed system are documented in [System requirements](System%20requirements.md) to keep the main README focused on the project's design, architecture, and implementation.
 
 These requirements provide a reference for the development and testing of the application.
-## 3. System architecture
+
+## 5. System architecture
 
 The proposed system follows a hybrid Web2–Web3 architecture that combines a web application, Ethereum smart contracts, a backend API, and off-chain document storage. This approach allows organizations to manage laptop batches and record supply chain activities on the blockchain, while providing consumers with access to product verification information.
 
@@ -319,7 +356,7 @@ The architecture is designed to separate user interaction, business logic, block
 
 ![System architecture diagram](diagrams/system-architecture.png)
 
-### 3.1. Main system components
+### 5.1. Main system components
 
 **Web application (React)**
 
@@ -344,13 +381,13 @@ The RPC connection enables communication between the application components and 
 
 **Backend API (Node.js / Express)**
 
-The backend provides API endpoints for retrieving product history and verification information. It communicates with the Ethereum network to access blockchain records and events, and integrates with IPFS to manage supporting documents.
+The backend provides read-only endpoints for a laptop's public product data, batch details, and chronological history. It calls `ProductTraceability` and `ParticipantRegistry` through the configured Ethereum RPC connection. It returns the on-chain inspection report reference and does not upload files to IPFS or submit transactions. IPFS storage remains a later part of the system.
 
 **IPFS (off-chain storage)**
 
 IPFS is used to store supporting documents, such as quality inspection reports, outside the blockchain. References to these documents are associated with the corresponding inspection records, allowing users to retrieve supporting evidence without storing entire files on-chain.
 
-### 3.2. System communication and data flow
+### 5.2. System communication and data flow
 
 The system supports two main types of interaction: blockchain transactions performed by authorized organizations and read-only access to product information.
 
@@ -362,7 +399,7 @@ When a consumer scans a product's QR code, the web application retrieves the cor
 
 By combining blockchain records with off-chain document storage and a conventional backend API, the architecture supports transparent product traceability while keeping the application manageable for development and testing.
 
-## 4. Data model
+## 6. Data model
 
 The data model defines how information about organizations, laptop batches, quality inspections, and custody transfers is structured and connected within the system. It supports batch-level traceability while allowing individual laptops to be identified through their unique serial numbers.
 
@@ -370,7 +407,7 @@ The model consists of five main entities, as illustrated in the following diagra
 
 ![Data model diagram](diagrams/ER%20Diagram.png)
 
-### 4.1. Main data entities
+### 6.1. Main data entities
 
 **Organization**
 
@@ -402,7 +439,7 @@ CustodyTransfer represents the movement of a complete laptop batch between organ
 
 A transfer is initiated by the current custodian and must be accepted by the designated recipient before the batch's custodian is updated. This ensures that custody changes are confirmed and traceable.
 
-### 4.2. Entity relationships
+### 6.2. Entity relationships
 
 The entities are connected through the following relationships:
 
@@ -415,7 +452,7 @@ The entities are connected through the following relationships:
 
 These relationships allow the system to maintain a consistent connection between each batch, its manufacturer, inspection records, individual laptop identifiers, and custody history.
 
-### 4.3. On-chain and off-chain data storage
+### 6.3. On-chain and off-chain data storage
 
 The system uses both blockchain and off-chain storage.
 
