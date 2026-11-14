@@ -296,8 +296,10 @@ npm run deploy:local                # terminal 2
 | Component | Status |
 | --- | --- |
 | `ParticipantRegistry` (UC-01, UC-02, FR-01 to FR-03, NFR-01) | Implemented and tested |
-| `ProductTraceability` (UC-03 to UC-10) | Planned |
-| Backend API / event indexer, IPFS, dApp | Planned |
+| `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
+| Backend API / event indexer, IPFS document storage, dApp (UC-09 and report-file retrieval for UC-10) | Planned |
+
+`ProductTraceability` stores each inspection report reference (for example an IPFS CID). Serving the QR verification page (UC-09) and retrieving the report file itself (UC-10) still belong to the web application and off-chain storage.
 
 ## 4. Third-party libraries
 
@@ -332,7 +334,7 @@ MetaMask allows authorized participants to connect their Ethereum wallets and si
 The blockchain maintains the records of registered laptop batches, quality inspection results, custody changes, and related events. The system uses two interconnected smart contracts:
 
 - **ParticipantRegistry:** Manages registered organizations, their assigned roles, and authorization status.
-- **ProductTraceability:** Manages laptop batches, quality inspection records, custody transfers, and traceability history. It communicates with ParticipantRegistry to verify whether an organization is authorized to perform a particular operation.
+- **ProductTraceability:** Manages laptop batches, serial numbers, quality inspection records, full-batch custody transfers, and the on-chain activity history. It calls ParticipantRegistry whenever an organization registers a batch, records an inspection, or initiates or accepts a transfer, and it allows the action only when that wallet has the required role and is active. A failed inspection rejects the batch permanently. Custody changes only after the designated recipient accepts; until then the transfer stays pending and the sender remains custodian. The permitted sequence is Manufacturer → Distributor → Retailer, always for the whole batch.
 
 The contracts are developed and tested on a local Ethereum network before deployment to the Sepolia test network.
 
@@ -378,7 +380,7 @@ The organization information is managed by the `ParticipantRegistry` smart contr
 
 **LaptopBatch**
 
-LaptopBatch represents a group of laptops registered by a manufacturer. Each batch has a unique identifier, laptop model, quantity, manufacturer address, current custodian, status, and creation timestamp.
+LaptopBatch represents a group of laptops registered by a manufacturer. Each batch has a unique identifier, laptop model, quantity, manufacturing date, manufacturer address, current custodian, status (`Registered`, `Approved`, or `Rejected`), custody stage, and creation timestamp.
 
 The batch is the main unit of traceability. Custody transfers and quality inspections are associated with the batch rather than individual laptops.
 
@@ -396,7 +398,7 @@ The inspection result is recorded on the blockchain, while the report itself is 
 
 **CustodyTransfer**
 
-CustodyTransfer represents the movement of a laptop batch between organizations. Each transfer records the sender, intended recipient, associated batch, transfer status, and relevant timestamps.
+CustodyTransfer represents the movement of a complete laptop batch between organizations. Each transfer records the sender, intended recipient, associated batch, transfer status (`Pending` or `Accepted`), and the initiation and acceptance timestamps. The contract does not store a transferred quantity, because a batch is never split.
 
 A transfer is initiated by the current custodian and must be accepted by the designated recipient before the batch's custodian is updated. This ensures that custody changes are confirmed and traceable.
 
@@ -423,4 +425,12 @@ IPFS is used to store supporting documents, particularly quality inspection repo
 
 This separation reduces unnecessary blockchain storage while preserving references to the supporting documents.
 
-The data structures presented in this section are logical representations. Their final implementation in Solidity will be defined in the smart contract design and development stages.
+These entities are implemented on-chain. `ParticipantRegistry` stores each organization (wallet, name, role, active flag, registration time). `ProductTraceability` stores the rest:
+
+- **LaptopBatch:** batch ID, model, quantity, manufacturing date, manufacturer, current custodian, status (`Registered`, `Approved`, or `Rejected`), custody stage (`Manufacturer`, `Distributor`, or `Retailer`), and creation timestamp.
+- **LaptopSerial:** each serial number maps to exactly one batch ID. Serials and batch IDs are unique, and the serial count must equal the batch quantity.
+- **QualityInspection:** inspector, pass/fail result, timestamp, and the off-chain report reference. A failure sets the batch to `Rejected`. That status is permanent, and a rejected batch cannot be transferred.
+- **CustodyTransfer:** id, batch, sender, designated recipient, status (`Pending` or `Accepted`), and the initiation and acceptance timestamps. There is no partial-quantity field; every transfer covers the whole batch.
+- **Activity history:** an append-only list per batch with batch creation, each inspection, and each accepted transfer, in the order they were confirmed. Pending transfers are stored as transfer records and are omitted from this history until acceptance.
+
+Confirmed activities are not updated or deleted. Inspection report files stay off-chain; the contract keeps only the reference.
