@@ -12,8 +12,16 @@ async function main() {
   const traceability = await ethers.deployContract("ProductTraceability", [registryAddress]);
   await traceability.waitForDeployment();
 
+  const traceabilityAddress = await traceability.getAddress();
   console.log(`ParticipantRegistry deployed to: ${registryAddress}`);
-  console.log(`ProductTraceability deployed to: ${await traceability.getAddress()}`);
+  console.log(`ProductTraceability deployed to: ${traceabilityAddress}`);
+
+  if (network.name === "localhost") {
+    console.log("\nCopy into backend/.env:");
+    console.log("RPC_URL=http://127.0.0.1:8545");
+    console.log(`PARTICIPANT_REGISTRY_ADDRESS=${registryAddress}`);
+    console.log(`PRODUCT_TRACEABILITY_ADDRESS=${traceabilityAddress}`);
+  }
 }
 
 main().catch((error) => {
