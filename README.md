@@ -295,7 +295,7 @@ Restarting `hardhat node` clears the chain, so deploy again and update `backend/
 
 ### Backend API
 
-The API is read-only. It does not submit blockchain transactions, serve the React app, generate QR codes, or upload inspection reports.
+The API reads contract state and stores inspection reports on IPFS. It does not submit blockchain transactions, serve the React app, or generate QR codes. The inspector signs `recordInspection` in their own wallet.
 
 ```bash
 cd backend
@@ -323,7 +323,32 @@ This separate integration test uses `http://127.0.0.1:8545` (chain ID `31337`), 
 | `GET` | `/api/batches/:batchId` | Batch details, serial numbers, status, custodian, and current custody stage |
 | `GET` | `/api/batches/:batchId/history` | Batch creation, inspections, and transfers ordered by time. Accepted transfers are placed at their acceptance time; a pending transfer is placed at its initiation time |
 
-Missing serial numbers and batch IDs return `404`. A blank identifier returns `400`. If the RPC node cannot be reached, the API returns `503`. A contract call that fails for another reason, such as a wrong address, returns `502`. The response body is `{ "error": "..." }` and includes `serialNumber` or `batchId` when those identify the missing record. Report references are returned as stored on-chain; the API does not fetch the file.
+#### Inspection reports on IPFS
+
+Reports are PDF files stored off-chain on IPFS (NFR-10). Only the reference (`ipfs://<cid>`) goes on-chain. A CID is a hash of the file content, so a changed report always has a different CID.
+
+| Method | Path | Response |
+| --- | --- | --- |
+| `POST` | `/api/reports` | Body: raw PDF with `Content-Type: application/pdf` (optional `?name=file.pdf`). Returns `201` with `{ cid, reportRef, sha256, size }`. Use `reportRef` when calling `recordInspection` |
+| `GET` | `/api/reports/:cid` | The stored PDF, with `X-Content-SHA256` for integrity checks |
+| `GET` | `/api/batches/:batchId/report` | The PDF of the batch's latest inspection (UC-10) |
+
+Errors: `400` for an empty file, a non-PDF, or an invalid CID; `413` above `MAX_REPORT_BYTES` (default 10 MB); `415` for another content type; `404` when there is no report or the stored reference is not an `ipfs://` one; `503`/`504`/`502` when the IPFS service is unreachable, times out, or fails.
+
+Choose the storage provider with `IPFS_PROVIDER` in `backend/.env`:
+
+- `kubo` (default): a local node. Install [Kubo](https://docs.ipfs.tech/install/command-line/), run `ipfs init` once and then `ipfs daemon`. `KUBO_API_URL` defaults to `http://127.0.0.1:5001`.
+- `pinata`: hosted pinning. Set `PINATA_JWT` (and optionally `PINATA_GATEWAY_URL`). The JWT is a secret and must stay out of the repository.
+
+```bash
+# with the backend and `ipfs daemon` running
+curl -X POST -H "Content-Type: application/pdf" --data-binary @report.pdf http://localhost:3001/api/reports
+curl -o report.pdf http://localhost:3001/api/reports/<cid>
+```
+
+The automated tests use a simulated IPFS service and a stubbed HTTP client. The flow of upload, on-chain `recordInspection`, and retrieval by batch was also checked by hand against a local Kubo node. The Pinata adapter has not been tried against the real service.
+
+Missing serial numbers and batch IDs return `404`. A blank identifier returns `400`. If the RPC node cannot be reached, the API returns `503`. A contract call that fails for another reason, such as a wrong address, returns `502`. The response body is `{ "error": "..." }` and includes `serialNumber` or `batchId` when those identify the missing record. Report references in the product and history responses are returned as stored on-chain; use the report endpoints above to fetch the file.
 
 ### Implementation status
 
@@ -332,9 +357,10 @@ Missing serial numbers and batch IDs return `404`. A blank identifier returns `4
 | `ParticipantRegistry` (UC-01, UC-02, FR-01 to FR-03, NFR-01) | Implemented and tested |
 | `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
-| IPFS document storage, dApp, QR page (UC-09), and report-file retrieval (UC-10) | Planned |
+| IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented and tested with a simulated IPFS service |
+| dApp and QR verification page (UC-09) | Planned |
 
-`ProductTraceability` stores each inspection report reference (for example an IPFS CID). Serving the QR verification page (UC-09) and retrieving the report file itself (UC-10) still belong to the web application and off-chain storage.
+See [PROGRESS.md](PROGRESS.md) for the full done / not-done checklist.
 
 ## 4. Third-party libraries
 

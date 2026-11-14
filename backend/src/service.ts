@@ -70,6 +70,16 @@ export class TraceabilityService {
     }
   }
 
+  async getLatestReportRef(batchId: string): Promise<string | null> {
+    const id = required(batchId, "Batch id is required");
+    try {
+      const latest = latestInspection(await this.chain.getInspections(id));
+      return latest?.reportRef ?? null;
+    } catch (error) {
+      throw toApiError(error, { batchId: id });
+    }
+  }
+
   async getHistory(batchId: string): Promise<BatchHistory> {
     const id = required(batchId, "Batch id is required");
     try {

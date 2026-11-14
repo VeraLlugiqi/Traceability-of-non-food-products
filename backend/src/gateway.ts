@@ -8,7 +8,7 @@ export class EthersChainGateway implements ChainGateway {
   private readonly traceability: Contract;
   private readonly registry: Contract;
 
-  constructor(config: AppConfig) {
+  constructor(config: Pick<AppConfig, "rpcUrl" | "participantRegistryAddress" | "productTraceabilityAddress">) {
     const request = new FetchRequest(config.rpcUrl);
     request.timeout = 10_000;
     const provider = new JsonRpcProvider(request);
