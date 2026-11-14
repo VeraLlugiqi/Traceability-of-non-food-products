@@ -7,8 +7,13 @@ async function main() {
 
   const registry = await ethers.deployContract("ParticipantRegistry", [deployer.address]);
   await registry.waitForDeployment();
+  const registryAddress = await registry.getAddress();
 
-  console.log(`ParticipantRegistry deployed to: ${await registry.getAddress()}`);
+  const traceability = await ethers.deployContract("ProductTraceability", [registryAddress]);
+  await traceability.waitForDeployment();
+
+  console.log(`ParticipantRegistry deployed to: ${registryAddress}`);
+  console.log(`ProductTraceability deployed to: ${await traceability.getAddress()}`);
 }
 
 main().catch((error) => {
