@@ -1,4 +1,8 @@
+import { createHash } from "node:crypto";
+import { ApiError } from "../src/errors";
 import { createApp } from "../src/app";
+import type { IpfsGateway } from "../src/ipfs";
+import { ReportService } from "../src/reports";
 import { TraceabilityService } from "../src/service";
 import type { ChainGateway, RawBatch, RawInspection, RawOrganization, RawTransfer } from "../src/types";
 
@@ -98,4 +102,39 @@ export function testApp(chain = new FakeChain()) {
 function revert(name: string, args: string[]) {
   const error = new Error(name);
   return Object.assign(error, { code: "CALL_EXCEPTION", revert: { name, args } });
+}
+
+export const pdfBytes = Buffer.from("%PDF-1.4\nfake inspection report\n%%EOF");
+
+/** In-memory IPFS: the CID is derived from the content, like the real thing. */
+export class FakeIpfs implements IpfsGateway {
+  readonly files = new Map<string, Buffer>();
+  failure: unknown = null;
+
+  async add(content: Buffer, _name: string): Promise<string> {
+    if (this.failure) throw this.failure;
+    const cid = fakeCid(content);
+    this.files.set(cid, content);
+    return cid;
+  }
+
+  async cat(cid: string): Promise<Buffer> {
+    if (this.failure) throw this.failure;
+    const file = this.files.get(cid);
+    if (!file) throw new ApiError(404, "Report not found on IPFS");
+    return file;
+  }
+}
+
+export function fakeCid(content: Buffer): string {
+  const hex = createHash("sha256").update(content).digest("hex");
+  return "b" + [...hex].map((char) => "abcdefghijklmnop"[parseInt(char, 16)]).join("");
+}
+
+export function reportApp(maxBytes = 1024) {
+  const chain = new FakeChain();
+  const ipfs = new FakeIpfs();
+  const traceability = new TraceabilityService(chain);
+  const reports = new ReportService(ipfs, traceability, maxBytes);
+  return { app: createApp(traceability, reports), chain, ipfs };
 }

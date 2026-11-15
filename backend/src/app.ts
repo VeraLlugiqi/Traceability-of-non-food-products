@@ -1,9 +1,14 @@
 import express, { NextFunction, Request, Response } from "express";
 import { ApiError } from "./errors";
+import type { ReportService, StoredReport } from "./reports";
 import type { TraceabilityService } from "./service";
 
-export function createApp(service: TraceabilityService) {
+export function createApp(service: TraceabilityService, reports?: ReportService) {
   const app = express();
+
+  if (reports) {
+    registerReportRoutes(app, reports);
+  }
 
   app.get(
     "/api/serials/:serialNumber",
@@ -35,10 +40,62 @@ export function createApp(service: TraceabilityService) {
       res.status(error.status).json({ error: error.message, ...error.details });
       return;
     }
+    if ((error as { type?: unknown } | null)?.type === "entity.too.large") {
+      res.status(413).json({ error: "Report file is too large" });
+      return;
+    }
     res.status(500).json({ error: "Unexpected server error" });
   });
 
   return app;
+}
+
+function registerReportRoutes(app: express.Express, reports: ReportService) {
+  app.post(
+    "/api/reports",
+    express.raw({ type: "application/pdf", limit: reports.maxBytes }),
+    asyncHandler(async (req, res) => {
+      if (!req.is("application/pdf")) {
+        throw new ApiError(415, "Content-Type must be application/pdf");
+      }
+      const body: unknown = req.body;
+      const content = Buffer.isBuffer(body) ? body : Buffer.alloc(0);
+      res.status(201).json(await reports.upload(content, fileName(req.query.name)));
+    }),
+  );
+
+  app.get(
+    "/api/reports/:cid",
+    asyncHandler(async (req, res) => {
+      sendReport(res, await reports.getByCid(pathParam(req.params.cid)));
+    }),
+  );
+
+  app.get(
+    "/api/batches/:batchId/report",
+    asyncHandler(async (req, res) => {
+      sendReport(res, await reports.getForBatch(pathParam(req.params.batchId)));
+    }),
+  );
+}
+
+function sendReport(res: Response, report: StoredReport) {
+  res
+    .status(200)
+    .set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="report-${report.cid}.pdf"`,
+      "X-Content-SHA256": report.sha256,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    })
+    .send(report.data);
+}
+
+function fileName(value: unknown): string {
+  const raw = typeof value === "string" ? value : "";
+  const cleaned = raw.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100);
+  return cleaned || "report.pdf";
 }
 
 function asyncHandler(
