@@ -271,9 +271,9 @@ When a quality inspection fails, the normal distribution process stops. When a c
 
 ## 3. Development setup
 
-The repository is organized by component. Smart contracts live in `smart-contracts/`, the read API lives in `backend/`, and the frontend will be added as a sibling folder.
+The repository is organized by component: `smart-contracts/` contains the Solidity contracts, `backend/` provides blockchain reads and IPFS report storage, and `frontend/` contains the React organization dApp.
 
-**Prerequisites:** Node.js 22+ and npm.
+**Prerequisites:** Node.js 22.12+ and npm. The organization dApp also requires the MetaMask browser extension. IPFS uploads require either a running Kubo node or configured Pinata credentials on the backend.
 
 ```bash
 cd smart-contracts
@@ -288,17 +288,17 @@ Run a local chain and deploy the contracts:
 
 ```bash
 npx hardhat node                    # terminal 1 — RPC at http://127.0.0.1:8545
-npm run deploy:local                # terminal 2 — prints the addresses for backend/.env
+npm run deploy:local                # terminal 2, also in smart-contracts/ — prints backend/frontend settings
 ```
 
-Restarting `hardhat node` clears the chain, so deploy again and update `backend/.env` with the new addresses.
+Restarting `hardhat node` clears the chain. Deploy again, update the addresses in both `backend/.env` and `frontend/.env`, and restart the applications.
 
 ### Backend API
 
 The API reads contract state and stores inspection reports on IPFS. It does not submit blockchain transactions, serve the React app, or generate QR codes. The inspector signs `recordInspection` in their own wallet.
 
 ```bash
-cd backend
+cd backend             # from the repository root
 npm install
 cp .env.example .env   # set RPC_URL and the two contract addresses; never commit .env
 npm test
@@ -350,7 +350,66 @@ The automated tests use a simulated IPFS service and a stubbed HTTP client. The 
 
 Missing serial numbers and batch IDs return `404`. A blank identifier returns `400`. If the RPC node cannot be reached, the API returns `503`. A contract call that fails for another reason, such as a wrong address, returns `502`. The response body is `{ "error": "..." }` and includes `serialNumber` or `batchId` when those identify the missing record. Report references in the product and history responses are returned as stored on-chain; use the report endpoints above to fetch the file.
 
-### Implementation status
+### Organization dApp (PR #5)
+
+The React + TypeScript dApp uses ethers v6 and MetaMask. Organization identity, role, active status, and administrator ownership are read from `ParticipantRegistry`. The UI offers only the actions applicable to the connected wallet and loaded batch. Smart contracts enforce authorization for every transaction.
+
+```bash
+# From the repository root, with the local chain and backend already running
+cd frontend
+npm ci
+cp .env.example .env
+# Set the two VITE_*_ADDRESS values to the SAME deployment used by backend/.env
+npm run dev            # http://127.0.0.1:5173
+```
+
+In PowerShell, use `Copy-Item .env.example .env` instead of `cp` if preferred. If PowerShell blocks `npm.ps1`, use `npm.cmd` for the commands above.
+
+| Setting | Purpose |
+| --- | --- |
+| `VITE_CHAIN_ID` | Required wallet network; defaults to `31337` for Hardhat |
+| `VITE_CHAIN_NAME` | Display name, for example `Hardhat Local` |
+| `VITE_PARTICIPANT_REGISTRY_ADDRESS` | Deployed registry address |
+| `VITE_PRODUCT_TRACEABILITY_ADDRESS` | Deployed traceability address |
+| `API_PROXY_TARGET` | Backend target for Vite development and preview; defaults to `http://127.0.0.1:3001` |
+
+`VITE_*` settings are public and included in the browser build. Never put private keys, wallet recovery phrases, or `PINATA_JWT` in the frontend. Keep the Pinata token in `backend/.env`.
+
+For a local demonstration, add the Hardhat network in MetaMask with RPC URL `http://127.0.0.1:8545`, chain ID `31337`, and currency symbol `ETH`. Import only the disposable development accounts printed by Hardhat into a separate testing wallet. The first account used by `deploy:local` is the registry administrator. Connect it and register other Hardhat accounts as Manufacturer, Quality Inspector, Distributor, and Retailer. Select each account in MetaMask to demonstrate its role. No accounts or batch records are automatically seeded by the normal deployment.
+
+| Connected role | Available actions |
+| --- | --- |
+| Registry administrator | Register organizations, assign their initial roles, and activate/deactivate participation |
+| Active manufacturer | Create batches with unique serials; initiate an approved batch's transfer to an active distributor while still its custodian |
+| Active quality inspector | Upload a PDF through the backend, or enter an existing `ipfs://CID`; sign a passed/failed inspection before the first transfer begins |
+| Active distributor | Accept a transfer addressed to its wallet; initiate a transfer of its approved batch to an active retailer |
+| Active retailer | Accept a transfer addressed to its wallet; review the final batch record |
+| Inactive or unregistered organization | Review batch records; role-restricted write actions are unavailable |
+
+Use **Find a batch** to open a batch's details, serials, inspection reports, and chronological custody history. Only the designated recipient can accept a pending transfer. A rejected batch remains permanently rejected. The dApp shows the wallet confirmation request, pending transaction hash, successful receipt, and understandable rejection/error feedback. Account and network changes clear the previous workspace and reload permissions. After a role or active-status change made elsewhere, use the wallet's **Refresh** button.
+
+PDF upload and inspection signing are separate steps: uploading stores the file, then the inspector signs `recordInspection(batchId, passed, reportRef)`. If signing is rejected, the uploaded CID remains available to retry. Inspection reports open through the backend report endpoints. This organization workspace does not include the public QR verification page planned for PR #6.
+
+#### Frontend verification
+
+```bash
+cd frontend             # from the repository root
+npm test                # role permissions, input validation, transaction handling, UI visibility
+npm run build           # TypeScript check and production build
+npm run test:browser     # isolated browser + Hardhat + backend integration
+```
+
+The browser test requires installed dependencies in all three folders, compiled contract artifacts (`npm run compile` in `smart-contracts/`), and a locally installed Chromium browser. It detects Edge/Chrome on Windows and Chromium/Chrome on Linux; set `BROWSER_EXECUTABLE` to an executable path if needed. It starts its own Hardhat node on `18545`, backend on `13001`, and Vite on `15173`, and stops them afterward. Keep those ports free. Screenshots go to ignored `frontend/test-results/`.
+
+This test performs organization registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. Real MetaMask signing and the combined dApp/Kubo flow still need a manual walkthrough; the earlier backend/Kubo manual check is documented above.
+
+`frontend/src/contracts.json` contains the full ABIs generated from compiled Solidity artifacts. After changing contracts, compile them and run `npm run sync:contracts` from `frontend/`. Commit the regenerated ABIs together with the contract changes.
+
+#### Build and hosting
+
+`npm run build` produces `frontend/dist/`; `npm run preview` serves that build locally. Configure `VITE_*` settings before building. A production host must serve the static assets and reverse-proxy `/api` to the backend on the same origin; the Vite proxy is a development/preview convenience and is not part of the static output. The browser and backend must use the same contract deployment and Ethereum network. For Sepolia, deploy the contracts there, configure the backend RPC and addresses, set the frontend chain ID to `11155111`, and select Sepolia in MetaMask. No deployment is performed automatically.
+
+### Implementation status and next PRs
 
 | Component | Status |
 | --- | --- |
@@ -358,15 +417,19 @@ Missing serial numbers and batch IDs return `404`. A blank identifier returns `4
 | `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
 | IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented and tested with a simulated IPFS service |
-| dApp and QR verification page (UC-09) | Planned |
+| Role-based React + MetaMask organization dApp (PR #5) | Implemented on `feature/role-based-dapp`; automated checks cover simulated wallet/browser integration |
+| Public serial/batch verification page and QR generation (PR #6, UC-09, FR-15) | Planned; serial/batch read API is already available |
+| Final end-to-end walkthrough and deployment | Pending; includes real MetaMask and dApp/IPFS checks and chosen hosting/testnet configuration |
 
-See [PROGRESS.md](PROGRESS.md) for the full done / not-done checklist.
+PR #4 (IPFS reports) is merged into `main`. PR #5 adds the organization workspace on its feature branch. PR #6 will add wallet-free public verification and QR access. Feature tests belong to their respective PRs; a separate final testing/documentation PR is only needed if additional work remains.
 
 ## 4. Third-party libraries
 
 - [Hardhat](https://hardhat.org/) and `@nomicfoundation/hardhat-toolbox` (ethers v6, Chai, TypeChain) for compiling, testing and deploying.
 - [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5 (`Ownable`) for administrator access control.
-- [Express](https://expressjs.com/) and [ethers v6](https://docs.ethers.org/v6/) in `backend/` for the read-only traceability API.
+- [Express](https://expressjs.com/) and [ethers v6](https://docs.ethers.org/v6/) in `backend/` for blockchain reads and IPFS report endpoints.
+- [React](https://react.dev/), [Vite](https://vite.dev/), TypeScript, and ethers v6 in `frontend/` for the organization workspace and wallet-signed transactions.
+- Vitest and React Testing Library for frontend tests; Playwright Core for integration with an installed Chromium browser.
 
 ### Requirements documentation
 
@@ -386,7 +449,7 @@ The architecture is designed to separate user interaction, business logic, block
 
 **Web application (React)**
 
-The frontend provides the user interface for manufacturers, quality inspectors, distributors, retailers, and consumers. Authorized participants can register laptop batches, record quality inspections, manage custody transfers, and view traceability information. Consumers can access public product information through QR code verification without connecting a cryptocurrency wallet.
+The implemented React organization workspace connects to MetaMask, reads organization permissions from the registry, and provides administration, batch registration, inspection, custody transfer, and traceability views. Transactions are signed in the connected wallet. Batch details/history and PDF report storage/retrieval use the backend API. The wallet-free consumer page and QR access remain planned for PR #6.
 
 **MetaMask**
 
@@ -407,7 +470,7 @@ The RPC connection enables communication between the application components and 
 
 **Backend API (Node.js / Express)**
 
-The backend provides read-only endpoints for a laptop's public product data, batch details, and chronological history. It calls `ProductTraceability` and `ParticipantRegistry` through the configured Ethereum RPC connection. It returns the on-chain inspection report reference and does not upload files to IPFS or submit transactions. IPFS storage remains a later part of the system.
+The backend provides blockchain read endpoints for public product data, batch details, and chronological history. It calls `ProductTraceability` and `ParticipantRegistry` through the configured Ethereum RPC connection. It also uploads PDF inspection reports to IPFS through Kubo or Pinata, retrieves reports by CID, and resolves the latest report reference for a batch. It returns an `ipfs://CID` for the inspector to include in a wallet-signed inspection transaction. The backend never signs or submits blockchain transactions.
 
 **IPFS (off-chain storage)**
 
