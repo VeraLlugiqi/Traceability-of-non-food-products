@@ -377,6 +377,8 @@ In PowerShell, use `Copy-Item .env.example .env` instead of `cp` if preferred. I
 
 For a local demonstration, add the Hardhat network in MetaMask with RPC URL `http://127.0.0.1:8545`, chain ID `31337`, and currency symbol `ETH`. Import only the disposable development accounts printed by Hardhat into a separate testing wallet. The first account used by `deploy:local` is the registry administrator. Connect it and register other Hardhat accounts as Manufacturer, Quality Inspector, Distributor, and Retailer. Select each account in MetaMask to demonstrate its role. No accounts or batch records are automatically seeded by the normal deployment.
 
+In MetaMask versions with the current main menu, open **Networks → Add a custom network** to add Hardhat Local. Import each development account using **Import an account → Private key**, rather than creating a new account or importing a recovery phrase. A newly selected account may still show **Not connected** for `127.0.0.1:5173`: connect that account to the site, then use **Refresh** in the dApp. The administrator can manage the registry without having an organization role; its **Unregistered** organization badge is expected until that wallet is separately registered as an organization.
+
 | Connected role | Available actions |
 | --- | --- |
 | Registry administrator | Register organizations, assign their initial roles, and activate/deactivate participation |
@@ -401,7 +403,20 @@ npm run test:browser     # isolated browser + Hardhat + backend integration
 
 The browser test requires installed dependencies in all three folders, compiled contract artifacts (`npm run compile` in `smart-contracts/`), and a locally installed Chromium browser. It detects Edge/Chrome on Windows and Chromium/Chrome on Linux; set `BROWSER_EXECUTABLE` to an executable path if needed. It starts its own Hardhat node on `18545`, backend on `13001`, and Vite on `15173`, and stops them afterward. Keep those ports free. Screenshots go to ignored `frontend/test-results/`.
 
-This test performs organization registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. Real MetaMask signing and the combined dApp/Kubo flow still need a manual walkthrough; the earlier backend/Kubo manual check is documented above.
+This test performs organization registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. The separate manual walkthrough below verifies actual MetaMask signing and local Kubo storage through the dApp.
+
+#### Completed manual walkthrough (2026-12-02)
+
+The following flow was completed in Microsoft Edge with the real MetaMask extension, Hardhat Local (`31337`), the Express backend, and Kubo `0.43.1` running locally in offline mode:
+
+1. Imported the Hardhat administrator account into MetaMask and registered four active organizations: Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer, each with its corresponding role and separate wallet.
+2. Connected Demo Manufacturer and created batch `LAP-2026-001`: Lenovo ThinkPad T14, quantity `2`, manufacturing date `2026-12-01`, serials `LAP-SN-001` and `LAP-SN-002`.
+3. Connected Demo Inspector, selected a PDF, and clicked **Upload PDF to IPFS**. The resulting `ipfs://CID` filled the report-reference field. Selecting a file alone does not upload it. **Record inspection** becomes available after a reference is present.
+4. Signed a **Passed** inspection in MetaMask. The batch changed from `Registered` to `Approved`, the history showed **Quality inspection passed**, and **Open inspection PDF** opened the uploaded report.
+5. Connected Demo Manufacturer and initiated transfer to Demo Distributor. Custody remained with the manufacturer while pending. Connected Demo Distributor and signed **Accept custody transfer**; custody and stage changed to the distributor.
+6. Connected Demo Distributor and initiated transfer to Demo Retailer. Connected Demo Retailer and accepted it. The final record showed status `Approved`, stage `Retailer`, current custodian `Demo Retailer`, and **At the final supply chain stage**, with no further transfer action.
+
+The backend was also queried after the walkthrough: batch details and history returned `200`, history contained creation, the passed inspection, and two accepted transfers in order, and the latest-report endpoint returned the uploaded PDF (`200`, `application/pdf`, 20,787 bytes). This confirms the complete local organization workflow, including real wallet signatures and report storage/retrieval. Offline Kubo validation covers local storage and retrieval only; public IPFS replication, real Pinata, Sepolia, production hosting, and the future public QR page were not part of this walkthrough. Restarting Hardhat clears the demo's on-chain records.
 
 `frontend/src/contracts.json` contains the full ABIs generated from compiled Solidity artifacts. After changing contracts, compile them and run `npm run sync:contracts` from `frontend/`. Commit the regenerated ABIs together with the contract changes.
 
@@ -416,10 +431,10 @@ This test performs organization registration/deactivation, batch creation, inspe
 | `ParticipantRegistry` (UC-01, UC-02, FR-01 to FR-03, NFR-01) | Implemented and tested |
 | `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
-| IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented and tested with a simulated IPFS service |
-| Role-based React + MetaMask organization dApp (PR #5) | Implemented on `feature/role-based-dapp`; automated checks cover simulated wallet/browser integration |
+| IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented; automated adapter/API tests and manual dApp verification with real local Kubo |
+| Role-based React + MetaMask organization dApp (PR #5) | Implemented on `feature/role-based-dapp`; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
 | Public serial/batch verification page and QR generation (PR #6, UC-09, FR-15) | Planned; serial/batch read API is already available |
-| Final end-to-end walkthrough and deployment | Pending; includes real MetaMask and dApp/IPFS checks and chosen hosting/testnet configuration |
+| Final end-to-end walkthrough and deployment | Local organization flow verified; public QR flow, real Pinata, testnet deployment, and production hosting remain pending |
 
 PR #4 (IPFS reports) is merged into `main`. PR #5 adds the organization workspace on its feature branch. PR #6 will add wallet-free public verification and QR access. Feature tests belong to their respective PRs; a separate final testing/documentation PR is only needed if additional work remains.
 
