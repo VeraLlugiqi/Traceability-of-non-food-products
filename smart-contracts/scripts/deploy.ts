@@ -22,6 +22,13 @@ async function main() {
     console.log(`PARTICIPANT_REGISTRY_ADDRESS=${registryAddress}`);
     console.log(`PRODUCT_TRACEABILITY_ADDRESS=${traceabilityAddress}`);
   }
+
+  const { chainId } = await ethers.provider.getNetwork();
+  console.log("\nCopy into frontend/.env:");
+  console.log(`VITE_CHAIN_ID=${chainId}`);
+  console.log(`VITE_CHAIN_NAME=${network.name === "localhost" ? "Hardhat Local" : network.name}`);
+  console.log(`VITE_PARTICIPANT_REGISTRY_ADDRESS=${registryAddress}`);
+  console.log(`VITE_PRODUCT_TRACEABILITY_ADDRESS=${traceabilityAddress}`);
 }
 
 main().catch((error) => {
