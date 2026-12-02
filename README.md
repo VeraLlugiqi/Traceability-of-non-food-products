@@ -409,7 +409,7 @@ This test performs organization registration/deactivation, batch creation, inspe
 
 The following flow was completed in Microsoft Edge with the real MetaMask extension, Hardhat Local (`31337`), the Express backend, and Kubo `0.43.1` running locally in offline mode:
 
-1. Imported the Hardhat administrator account into MetaMask and registered four active organizations: Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer, each with its corresponding role and separate wallet.
+1. Imported the Hardhat administrator account into MetaMask and registered each participating organization before its step in the flow. The completed registry contained four active organizations: Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer, each with its corresponding role and separate wallet.
 2. Connected Demo Manufacturer and created batch `LAP-2026-001`: Lenovo ThinkPad T14, quantity `2`, manufacturing date `2026-12-01`, serials `LAP-SN-001` and `LAP-SN-002`.
 3. Connected Demo Inspector, selected a PDF, and clicked **Upload PDF to IPFS**. The resulting `ipfs://CID` filled the report-reference field. Selecting a file alone does not upload it. **Record inspection** becomes available after a reference is present.
 4. Signed a **Passed** inspection in MetaMask. The batch changed from `Registered` to `Approved`, the history showed **Quality inspection passed**, and **Open inspection PDF** opened the uploaded report.
@@ -417,6 +417,98 @@ The following flow was completed in Microsoft Edge with the real MetaMask extens
 6. Connected Demo Distributor and initiated transfer to Demo Retailer. Connected Demo Retailer and accepted it. The final record showed status `Approved`, stage `Retailer`, current custodian `Demo Retailer`, and **At the final supply chain stage**, with no further transfer action.
 
 The backend was also queried after the walkthrough: batch details and history returned `200`, history contained creation, the passed inspection, and two accepted transfers in order, and the latest-report endpoint returned the uploaded PDF (`200`, `application/pdf`, 20,787 bytes). This confirms the complete local organization workflow, including real wallet signatures and report storage/retrieval. Offline Kubo validation covers local storage and retrieval only; public IPFS replication, real Pinata, Sepolia, production hosting, and the future public QR page were not part of this walkthrough. Restarting Hardhat clears the demo's on-chain records.
+
+#### Screenshots of the manual walkthrough
+
+The original screenshots from the 2026-12-02 walkthrough are stored in [`docs/screenshots/pr-5/`](docs/screenshots/pr-5/). They were copied unchanged from the manual browser session; these are not the simulated-wallet screenshots produced by `test:browser`. Expand each image below to follow the actions and their results. The organization-registry image is an overview captured after all four participants had been registered; the remaining images follow the batch lifecycle.
+
+**1. Register the participating organizations**
+
+The administrator connected the first Hardhat account, opened **Organizations**, and entered each organization's name, separate wallet address, and role. Each **Register organization** request was signed and confirmed in MetaMask. The resulting registry shows all four participants as **Active**. Organizations were added as needed before inspection or transfer; no manufacturer, inspector, distributor, or retailer was automatically seeded.
+
+<details>
+<summary>View the four registered organizations</summary>
+
+![Administrator registry with Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer active](docs/screenshots/pr-5/01-organization-registry.png)
+
+</details>
+
+**2. Create the laptop batch and confirm the transaction**
+
+After switching to the manufacturer's wallet and refreshing the dApp, **Create a laptop batch** became available. The manufacturer entered `LAP-2026-001`, model `Lenovo ThinkPad T14`, quantity `2`, manufacturing date `2026-12-01`, and serials `LAP-SN-001` and `LAP-SN-002`. Clicking **Create batch** opened the real MetaMask transaction request on **Hardhat Local**. Confirming it registered the batch and assigned initial custody to Demo Manufacturer. The screenshot captures the signing request before confirmation; the later history records the successful creation.
+
+<details>
+<summary>View batch creation and the MetaMask confirmation request</summary>
+
+![Manufacturer batch form alongside the real MetaMask transaction confirmation on Hardhat Local](docs/screenshots/pr-5/02-batch-creation-metamask.png)
+
+</details>
+
+**3. Upload the inspection report to IPFS**
+
+The active inspector connected its own wallet, refreshed the dApp, and opened `LAP-2026-001`. In **Record a quality inspection**, it selected `DEMO INSPECTION REPORT.pdf` and clicked **Upload PDF to IPFS**. The backend stored the PDF in local Kubo and returned an `ipfs://CID`, which automatically filled **IPFS report reference** and enabled **Record inspection**. Uploading the PDF alone did not yet record an inspection on-chain.
+
+<details>
+<summary>View the uploaded PDF and populated IPFS reference</summary>
+
+![Inspection form after PDF upload with a populated ipfs report reference and the Passed result selected](docs/screenshots/pr-5/03-ipfs-report-upload.png)
+
+</details>
+
+**4. Sign the inspection and verify approval**
+
+The inspector selected **Passed**, clicked **Record inspection**, and confirmed the transaction in MetaMask. The batch changed from `Registered` to `Approved`. Its history gained **Quality inspection passed**, identifying Demo Inspector and providing **Open inspection PDF**. Opening that link returned the same uploaded report. The cleared form in the screenshot is ready for another inspection; it does not mean the confirmed report was lost.
+
+<details>
+<summary>View the approved batch and inspection history</summary>
+
+![Approved laptop batch with Quality inspection passed and the Open inspection PDF link in its history](docs/screenshots/pr-5/04-inspection-approved.png)
+
+</details>
+
+**5. Initiate the manufacturer-to-distributor transfer**
+
+The manufacturer reopened the approved batch, entered the active distributor's wallet in **Recipient wallet address**, clicked **Initiate transfer**, and confirmed in MetaMask. The dApp displayed **Custody transfer awaiting acceptance**, from Demo Manufacturer to Demo Distributor. After the distributor connected, it could see **Accept custody transfer**. At this point the stage and custodian still showed the manufacturer, demonstrating that a request alone does not change custody.
+
+<details>
+<summary>View the pending transfer and the distributor's acceptance action</summary>
+
+![Pending transfer from Demo Manufacturer to Demo Distributor while the manufacturer remains custodian and the recipient can accept](docs/screenshots/pr-5/05-distributor-transfer-pending.png)
+
+</details>
+
+**6. Accept custody as the distributor**
+
+Demo Distributor clicked **Accept custody transfer** and signed the transaction in its own MetaMask account. The batch's **Custody stage** changed to `Distributor` and **Current custodian** to `Demo Distributor`. The history gained **Custody transfer accepted**, from the manufacturer to the distributor. The distributor could now initiate the next full-batch transfer to an active retailer.
+
+<details>
+<summary>View the distributor as the confirmed custodian</summary>
+
+![Batch at Distributor stage with Demo Distributor as current custodian and an accepted manufacturer-to-distributor transfer in history](docs/screenshots/pr-5/06-distributor-transfer-accepted.png)
+
+</details>
+
+**7. Initiate the distributor-to-retailer transfer**
+
+After the administrator had registered Demo Retailer, the distributor entered that retailer's wallet in the transfer form and signed **Initiate transfer**. The history added **Transfer requested**, from Demo Distributor to Demo Retailer, and the status panel showed **Awaiting the recipient**. Stage and custody remained with Demo Distributor until the retailer accepted. The screenshot shows the pending view before the retailer's acceptance action.
+
+<details>
+<summary>View the retailer transfer awaiting acceptance</summary>
+
+![Pending transfer from Demo Distributor to Demo Retailer with the distributor still holding custody](docs/screenshots/pr-5/07-retailer-transfer-pending.png)
+
+</details>
+
+**8. Accept custody as the retailer and verify the final history**
+
+Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and signed **Accept custody transfer**. The final record shows status `Approved`, stage `Retailer`, and custodian `Demo Retailer`. The history includes batch registration, the passed inspection, and both accepted custody transfers. **At the final supply chain stage** replaces the transfer form because no further organizational handoff is supported in this version.
+
+<details>
+<summary>View the final retailer record and complete traceability history</summary>
+
+![Final approved batch held by Demo Retailer with the completed creation, inspection, and two accepted custody transfers in chronological order](docs/screenshots/pr-5/08-retailer-final-custody.png)
+
+</details>
 
 `frontend/src/contracts.json` contains the full ABIs generated from compiled Solidity artifacts. After changing contracts, compile them and run `npm run sync:contracts` from `frontend/`. Commit the regenerated ABIs together with the contract changes.
 
