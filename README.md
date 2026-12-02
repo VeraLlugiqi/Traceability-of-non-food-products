@@ -379,6 +379,25 @@ For a local demonstration, add the Hardhat network in MetaMask with RPC URL `htt
 
 In MetaMask versions with the current main menu, open **Networks → Add a custom network** to add Hardhat Local. Import each development account using **Import an account → Private key**, rather than creating a new account or importing a recovery phrase. A newly selected account may still show **Not connected** for `127.0.0.1:5173`: connect that account to the site, then use **Refresh** in the dApp. The administrator can manage the registry without having an organization role; its **Unregistered** organization badge is expected until that wallet is separately registered as an organization.
 
+For the manual demonstration, the imported accounts were renamed to make role switching easier:
+
+| MetaMask account label | Hardhat account | Wallet address |
+| --- | --- | --- |
+| Imported Administrator | First (`#0`) | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` |
+| Imported Manufacturer | Second (`#1`) | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` |
+| Imported Inspector | Third (`#2`) | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` |
+| Imported Distributor | Fourth (`#3`) | `0x90F79bf6EB2c4f870365E785982E1f101E93b906` |
+| Imported Retailer | Fifth (`#4`) | `0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65` |
+
+These names are local MetaMask labels only. Renaming an account does not register an organization or change its on-chain role. Administrator permissions come from registry ownership; organization roles and active status come from `ParticipantRegistry`. Select the wallet by its address and connect it to the dApp before refreshing.
+
+<details>
+<summary>View the five renamed MetaMask accounts used in the demonstration</summary>
+
+![MetaMask account list with separate Administrator, Manufacturer, Inspector, Distributor, and Retailer wallets matching the documented Hardhat addresses](docs/screenshots/pr-5/09-metamask-role-accounts.png)
+
+</details>
+
 | Connected role | Available actions |
 | --- | --- |
 | Registry administrator | Register organizations, assign their initial roles, and activate/deactivate participation |
@@ -420,7 +439,7 @@ The backend was also queried after the walkthrough: batch details and history re
 
 #### Screenshots of the manual walkthrough
 
-The original screenshots from the 2026-12-02 walkthrough are stored in [`docs/screenshots/pr-5/`](docs/screenshots/pr-5/). They were copied unchanged from the manual browser session; these are not the simulated-wallet screenshots produced by `test:browser`. Expand each image below to follow the actions and their results. The organization-registry image is an overview captured after all four participants had been registered; the remaining images follow the batch lifecycle.
+The original screenshots from the 2026-12-02 walkthrough are stored in [`docs/screenshots/pr-5/`](docs/screenshots/pr-5/). They were copied unchanged from the manual browser session; these are not the simulated-wallet screenshots produced by `test:browser`. The renamed MetaMask accounts are shown in the setup section above. Expand each image below to follow the actions and their results. The organization-registry image is an overview captured after all four participants had been registered; the remaining images follow the batch lifecycle.
 
 **1. Register the participating organizations**
 
@@ -524,11 +543,11 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 | `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
 | IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented; automated adapter/API tests and manual dApp verification with real local Kubo |
-| Role-based React + MetaMask organization dApp (PR #5) | Implemented on `feature/role-based-dapp`; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
+| Role-based React + MetaMask organization dApp (PR #5) | Implemented; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
 | Public serial/batch verification page and QR generation (PR #6, UC-09, FR-15) | Planned; serial/batch read API is already available |
 | Final end-to-end walkthrough and deployment | Local organization flow verified; public QR flow, real Pinata, testnet deployment, and production hosting remain pending |
 
-PR #4 (IPFS reports) is merged into `main`. PR #5 adds the organization workspace on its feature branch. PR #6 will add wallet-free public verification and QR access. Feature tests belong to their respective PRs; a separate final testing/documentation PR is only needed if additional work remains.
+PR #4 (IPFS reports) is merged into `main`. The role-based organization workspace (PR #5) is implemented and verified locally. PR #6 will add wallet-free public verification and QR access. Feature tests belong to their respective PRs; a separate final testing/documentation PR is only needed if additional work remains.
 
 ## 4. Third-party libraries
 
