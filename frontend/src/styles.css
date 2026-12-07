@@ -1008,3 +1008,122 @@ select {
     font-size: 0.875rem;
   }
 }
+
+/* Public verification page and QR codes */
+.verify-link {
+  display: inline-block;
+  margin-top: 16px;
+  font-weight: 600;
+}
+.verify-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px;
+}
+.verify-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+.verify-header .brand {
+  color: var(--ink);
+}
+.verify-staff-link {
+  font-size: 0.875rem;
+}
+.verify-main {
+  flex: 1;
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+}
+.verify-main h1 {
+  font-size: 2.25rem;
+  line-height: 1.15;
+  margin-bottom: 12px;
+}
+.verify-lead {
+  color: var(--muted);
+  max-width: 560px;
+}
+.verify-form {
+  margin: 24px 0;
+}
+.verify-loading {
+  color: var(--muted);
+}
+.verify-result {
+  display: grid;
+  gap: 18px;
+}
+.verify-quality-note {
+  color: var(--muted);
+  margin-bottom: 18px;
+}
+.verify-footer {
+  max-width: 880px;
+  width: 100%;
+  margin: 22px auto 0;
+}
+.document-check {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.document-check h3 {
+  margin-bottom: 6px;
+}
+.file-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+.document-check code {
+  display: block;
+}
+.qr-section summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--ink);
+}
+.qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 24px;
+  margin-top: 12px;
+}
+.qr-figure {
+  margin: 12px 0 0;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.qr-image {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.qr-figure figcaption {
+  display: grid;
+  gap: 8px;
+  max-width: 260px;
+}
+.qr-url {
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .verify-shell {
+    padding: 0 16px;
+  }
+  .verify-main h1 {
+    font-size: 1.75rem;
+  }
+}

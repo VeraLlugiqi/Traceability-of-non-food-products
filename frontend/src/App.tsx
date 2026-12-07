@@ -29,6 +29,8 @@ import {
   type Session,
   type TransactionState,
 } from "./wallet";
+import { QrCode } from "./QrCode";
+import { publicBaseUrl, verifyUrl } from "./verification";
 
 let config: Config | null = null;
 let configurationError = "";
@@ -135,6 +137,9 @@ export function App() {
               >
                 {wallet.connecting ? "Connecting…" : "Connect MetaMask"}
               </button>
+              <a className="verify-link" href="/verify">
+                Verify a product — no wallet needed
+              </a>
               <div className="role-strip">
                 Manufacturer<span>·</span>Quality inspector<span>·</span>
                 Distributor<span>·</span>Retailer
@@ -693,6 +698,7 @@ function BatchPanel({
           </div>
         </details>
       </section>
+      <BatchQrCodes batch={batch} />
       {pending && (
         <div className="notice">
           <strong>Custody transfer awaiting acceptance</strong>
@@ -838,6 +844,51 @@ function BatchPanel({
         )}
       </div>
     </>
+  );
+}
+
+/** QR codes that open the public verification page (no wallet needed to scan). */
+function BatchQrCodes({ batch }: { batch: BatchDetails }) {
+  const [serial, setSerial] = useState(batch.serials[0] ?? "");
+  const base = publicBaseUrl(import.meta.env, window.location.origin);
+  return (
+    <details className="card qr-section">
+      <summary>Public QR codes</summary>
+      <p className="form-hint">
+        Anyone can scan these to open the public verification page for this
+        batch or a single laptop. They contain only a link.
+      </p>
+      <div className="qr-grid">
+        <QrCode
+          url={verifyUrl(batch.batchId, base)}
+          label={"Batch " + batch.batchId}
+          filename={"qr-batch-" + batch.batchId + ".svg"}
+        />
+        {serial && (
+          <div>
+            <label className="file-label" htmlFor="qr-serial">
+              Laptop serial number
+            </label>
+            <select
+              id="qr-serial"
+              value={serial}
+              onChange={(event) => setSerial(event.target.value)}
+            >
+              {batch.serials.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+            <QrCode
+              url={verifyUrl(serial, base)}
+              label={"Laptop " + serial}
+              filename={"qr-laptop-" + serial + ".svg"}
+            />
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 
