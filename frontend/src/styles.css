@@ -1054,6 +1054,16 @@ select {
 }
 .verify-form {
   margin: 24px 0;
+  max-width: none;
+  flex-wrap: wrap;
+}
+.verify-form select {
+  width: auto;
+  flex: 0 0 180px;
+}
+.verify-form input {
+  flex: 1;
+  min-width: 180px;
 }
 .verify-loading {
   color: var(--muted);
@@ -1125,5 +1135,9 @@ select {
   }
   .verify-main h1 {
     font-size: 1.75rem;
+  }
+  .verify-form select {
+    flex: auto;
+    width: 100%;
   }
 }

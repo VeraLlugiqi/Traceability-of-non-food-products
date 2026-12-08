@@ -858,7 +858,7 @@ function BatchQrCodes({ batch }: { batch: BatchDetails }) {
       </p>
       <div className="qr-grid">
         <QrCode
-          url={verifyUrl(batch.batchId, base)}
+          url={verifyUrl(batch.batchId, base, "batch")}
           label={"Batch " + batch.batchId}
           filename={"qr-batch-" + batch.batchId + ".svg"}
         />
@@ -879,7 +879,7 @@ function BatchQrCodes({ batch }: { batch: BatchDetails }) {
               ))}
             </select>
             <QrCode
-              url={verifyUrl(serial, base)}
+              url={verifyUrl(serial, base, "serial")}
               label={"Laptop " + serial}
               filename={"qr-laptop-" + serial + ".svg"}
             />

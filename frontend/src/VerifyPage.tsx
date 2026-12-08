@@ -5,10 +5,14 @@ import {
   describeEvent,
   organizationName,
   qualityStatus,
+  parseVerifyPath,
   reportUrl,
+  verifyUrl,
   verifyProduct,
   type DocumentCheck,
   type VerifiedProduct,
+  type VerificationKind,
+  type VerificationRoute,
 } from "./verification";
 
 const QUALITY_TEXT = {
@@ -30,20 +34,27 @@ const QUALITY_TEXT = {
 } as const;
 
 /** Wallet-free public verification page. It must never import wallet code. */
-export function VerifyPage({ initial }: { initial: string | null }) {
+export function VerifyPage({
+  initial,
+  initialKind = "auto",
+}: {
+  initial: string | null;
+  initialKind?: VerificationKind;
+}) {
   const [query, setQuery] = useState(initial ?? "");
+  const [kind, setKind] = useState<VerificationKind>(initialKind);
   const [result, setResult] = useState<VerifiedProduct | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
 
-  async function search(identifier: string) {
+  async function search(identifier: string, searchKind: VerificationKind) {
     const ticket = ++latest.current;
     setLoading(true);
     setError("");
     setResult(null);
     try {
-      const found = await verifyProduct(identifier);
+      const found = await verifyProduct(identifier, fetch, searchKind);
       if (ticket === latest.current) setResult(found);
     } catch (problem) {
       if (ticket === latest.current)
@@ -58,8 +69,32 @@ export function VerifyPage({ initial }: { initial: string | null }) {
   }
 
   useEffect(() => {
-    if (initial) void search(initial);
-  }, []);
+    function openRoute(route: VerificationRoute) {
+      setQuery(route.identifier ?? "");
+      setKind(route.kind);
+      if (route.identifier) void search(route.identifier, route.kind);
+      else {
+        ++latest.current;
+        setResult(null);
+        setError("");
+        setLoading(false);
+      }
+    }
+    function navigate() {
+      openRoute(
+        parseVerifyPath(window.location.pathname) ?? {
+          identifier: null,
+          kind: "auto",
+        },
+      );
+    }
+    window.addEventListener("popstate", navigate);
+    openRoute({ identifier: initial, kind: initialKind });
+    return () => {
+      ++latest.current;
+      window.removeEventListener("popstate", navigate);
+    };
+  }, [initial, initialKind]);
 
   return (
     <div className="verify-shell">
@@ -76,8 +111,8 @@ export function VerifyPage({ initial }: { initial: string | null }) {
         <div className="eyebrow">PRODUCT VERIFICATION</div>
         <h1>Check where your laptop came from.</h1>
         <p className="verify-lead">
-          Enter a serial number or batch ID, or scan the QR code on the
-          product. No wallet or account is needed.
+          Enter a serial number or batch ID, or scan the QR code on the product.
+          No wallet or account is needed.
         </p>
         <form
           className="lookup-form verify-form"
@@ -88,14 +123,29 @@ export function VerifyPage({ initial }: { initial: string | null }) {
             window.history.pushState(
               null,
               "",
-              "/verify/" + encodeURIComponent(value),
+              verifyUrl(value, window.location.origin, kind),
             );
-            void search(value);
+            void search(value, kind);
           }}
         >
           <label className="sr-only" htmlFor="verify-input">
             Serial number or batch ID
           </label>
+          <label className="sr-only" htmlFor="verify-kind">
+            Search by
+          </label>
+          <select
+            id="verify-kind"
+            value={kind}
+            onChange={(event) =>
+              setKind(event.target.value as VerificationKind)
+            }
+            disabled={loading}
+          >
+            <option value="auto">Serial or batch ID</option>
+            <option value="serial">Serial number</option>
+            <option value="batch">Batch ID</option>
+          </select>
           <input
             id="verify-input"
             placeholder="Serial number or batch ID, e.g. SN-001"
@@ -120,8 +170,7 @@ export function VerifyPage({ initial }: { initial: string | null }) {
         {result && <Result product={result} />}
       </main>
       <footer className="verify-footer">
-        Records are kept on a blockchain. Inspection reports are stored on
-        IPFS.
+        Records are kept on a blockchain. Inspection reports are stored on IPFS.
       </footer>
     </div>
   );
@@ -204,7 +253,7 @@ function Result({ product }: { product: VerifiedProduct }) {
           <>
             <a
               className="secondary"
-              href={reportUrl(product.batchId)}
+              href={reportUrl(product.batchId, product.inspection?.reportRef)}
               target="_blank"
               rel="noreferrer"
             >
@@ -235,8 +284,8 @@ function DocumentCheckForm({ batchId }: { batchId: string }) {
     <div className="document-check">
       <h3>Check a copy of the certificate</h3>
       <p className="form-hint">
-        Choose the PDF you were given. Your browser compares it with the
-        stored certificate; the file is not uploaded.
+        Choose the PDF you were given. Your browser compares it with the stored
+        certificate; the file is not uploaded.
       </p>
       <label className="file-label" htmlFor="document-check-input">
         Certificate PDF
