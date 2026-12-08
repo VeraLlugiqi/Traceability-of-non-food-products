@@ -195,7 +195,6 @@ export function Workspace({ session }: { session: Session }) {
   async function refreshOrganizations() {
     const count = Number(await session.registry.getOrganizationCount());
     const rows: Organization[] = [];
-    // Read in bounded pages to avoid flooding the wallet RPC for larger registries.
     for (let offset = 0; offset < count; offset += 20) {
       rows.push(
         ...(await Promise.all(
@@ -229,7 +228,6 @@ export function Workspace({ session }: { session: Session }) {
     setNotice("");
     try {
       const result = await loadBatch(id);
-      // Ensure the API and wallet are reading the same deployed batch.
       const onChain = await session.traceability.getBatch(id);
       if (
         onChain.batchId !== result.batch.batchId ||

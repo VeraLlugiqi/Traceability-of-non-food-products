@@ -59,8 +59,6 @@ export function VerifyPage({ initial }: { initial: string | null }) {
 
   useEffect(() => {
     if (initial) void search(initial);
-    // Only the identifier from the URL (a scanned QR code) triggers this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
