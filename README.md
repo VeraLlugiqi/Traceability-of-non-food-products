@@ -409,7 +409,23 @@ These names are local MetaMask labels only. Renaming an account does not registe
 
 Use **Find a batch** to open a batch's details, serials, inspection reports, and chronological custody history. Only the designated recipient can accept a pending transfer. A rejected batch remains permanently rejected. The dApp shows the wallet confirmation request, pending transaction hash, successful receipt, and understandable rejection/error feedback. Account and network changes clear the previous workspace and reload permissions. After a role or active-status change made elsewhere, use the wallet's **Refresh** button.
 
-PDF upload and inspection signing are separate steps: uploading stores the file, then the inspector signs `recordInspection(batchId, passed, reportRef)`. If signing is rejected, the uploaded CID remains available to retry. Inspection reports open through the backend report endpoints. This organization workspace does not include the public QR verification page planned for PR #6.
+PDF upload and inspection signing are separate steps: uploading stores the file, then the inspector signs `recordInspection(batchId, passed, reportRef)`. If signing is rejected, the uploaded CID remains available to retry. Inspection reports open through the backend report endpoints. The wallet-free public page is described in the next section.
+
+#### Public verification and QR codes (PR #6)
+
+Consumers do not need MetaMask. The public page runs in the same frontend (`npm run dev`, then open `http://127.0.0.1:5173/verify`) and never connects to a wallet or sends a transaction.
+
+- `/verify` shows a search box for a laptop **serial number** or a **batch ID**.
+- `/verify/<serial or batch ID>` opens the result directly. This is the link a QR code contains, for example `/verify/LAP-SN-001`.
+- The result shows the model, manufacturer, manufacturing date, batch size, current holder and stage, a plain-language quality status (**Passed inspection**, **Failed inspection**, or **Not inspected yet**), and the supply chain history in order. A pending transfer is labelled as awaiting acceptance.
+- The **Quality certificate** section opens the inspection PDF through `/api/batches/:batchId/report`. A visitor can also choose their own copy of the PDF: the browser hashes both files with SHA-256 and shows whether they match. The chosen file is not uploaded.
+- The organization app's landing page links to the public page. Once a batch is open, **Public QR codes** shows a QR code for the batch ID and for any serial number, each with a **Download SVG** button. A QR code contains only the public link.
+
+The public page uses the existing read API (`/api/serials/:serial`, `/api/batches/:batchId`, `/api/batches/:batchId/history`, `/api/batches/:batchId/report`), so the backend is unchanged. A search first tries the serial number and then the batch ID.
+
+`VITE_PUBLIC_BASE_URL` (optional, in `frontend/.env`) sets the address written into QR codes. It defaults to the address the page was opened from. To scan a QR code with a phone on the same network, set it to your computer's address, for example `http://192.168.1.20:5173`, and start Vite so it is reachable from the network. `npm run dev` binds to `127.0.0.1` only, so run `npx vite --host` for that. The backend must also be reachable through the Vite `/api` proxy.
+
+Production hosting must serve the app for every `/verify/*` path (a rewrite to `index.html`) and route `/api` to the backend. That is not set up here. Automated tests were not added for this page; it was checked with the TypeScript build and by hand.
 
 #### Frontend verification
 
@@ -544,10 +560,10 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
 | IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented; automated adapter/API tests and manual dApp verification with real local Kubo |
 | Role-based React + MetaMask organization dApp (PR #5) | Implemented; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
-| Public serial/batch verification page and QR generation (PR #6, UC-09, FR-15) | Planned; serial/batch read API is already available |
+| Public serial/batch verification page and QR generation (PR #6, UC-09, UC-10, FR-15, FR-16, NFR-08) | Implemented; typechecks and builds. No automated tests, not yet verified by hand |
 | Final end-to-end walkthrough and deployment | Local organization flow verified; public QR flow, real Pinata, testnet deployment, and production hosting remain pending |
 
-PR #4 (IPFS reports) is merged into `main`. The role-based organization workspace (PR #5) is implemented and verified locally. PR #6 will add wallet-free public verification and QR access. Feature tests belong to their respective PRs; a separate final testing/documentation PR is only needed if additional work remains.
+PR #4 (IPFS reports) and PR #5 (organization workspace) are merged into `main`. PR #6 adds wallet-free public verification and QR access.
 
 ## 4. Third-party libraries
 
@@ -555,6 +571,7 @@ PR #4 (IPFS reports) is merged into `main`. The role-based organization workspac
 - [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5 (`Ownable`) for administrator access control.
 - [Express](https://expressjs.com/) and [ethers v6](https://docs.ethers.org/v6/) in `backend/` for blockchain reads and IPFS report endpoints.
 - [React](https://react.dev/), [Vite](https://vite.dev/), TypeScript, and ethers v6 in `frontend/` for the organization workspace and wallet-signed transactions.
+- [`qrcode`](https://github.com/soldair/node-qrcode) in `frontend/` to generate the QR codes that open the public verification page.
 - Vitest and React Testing Library for frontend tests; Playwright Core for integration with an installed Chromium browser.
 
 ### Requirements documentation
@@ -575,7 +592,7 @@ The architecture is designed to separate user interaction, business logic, block
 
 **Web application (React)**
 
-The implemented React organization workspace connects to MetaMask, reads organization permissions from the registry, and provides administration, batch registration, inspection, custody transfer, and traceability views. Transactions are signed in the connected wallet. Batch details/history and PDF report storage/retrieval use the backend API. The wallet-free consumer page and QR access remain planned for PR #6.
+The implemented React organization workspace connects to MetaMask, reads organization permissions from the registry, and provides administration, batch registration, inspection, custody transfer, and traceability views. Transactions are signed in the connected wallet. Batch details/history and PDF report storage/retrieval use the backend API. A wallet-free consumer page at `/verify` and QR codes that open it are added in PR #6.
 
 **MetaMask**
 
