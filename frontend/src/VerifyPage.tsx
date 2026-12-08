@@ -120,11 +120,10 @@ export function VerifyPage({
             event.preventDefault();
             const value = query.trim();
             if (!value) return;
-            window.history.pushState(
-              null,
-              "",
-              verifyUrl(value, window.location.origin, kind),
-            );
+            const url = verifyUrl(value, window.location.origin, kind);
+            if (window.location.pathname !== new URL(url).pathname) {
+              window.history.pushState(null, "", url);
+            }
             void search(value, kind);
           }}
         >

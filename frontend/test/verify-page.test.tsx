@@ -73,6 +73,27 @@ describe("wallet-free product page", () => {
         .value,
     ).toBe("");
   });
+  it("refreshes a repeated search without adding duplicate browser history entries", async () => {
+    render(<VerifyPage initial={null} />);
+    await userEvent.type(
+      screen.getByLabelText("Serial number or batch ID"),
+      "SERIAL-A",
+    );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await userEvent.click(screen.getByRole("button", { name: "Verify" }));
+      await screen.findByRole("heading", { name: "SERIAL-A" });
+    }
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/serials/SERIAL-A"),
+    ).toHaveLength(2);
+    await moveHistory("back");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Verification result" }),
+      ).toBeNull(),
+    );
+    expect(window.location.pathname).toBe("/verify");
+  });
   it("lets the visitor choose the intended type for an ambiguous identifier", async () => {
     render(<VerifyPage initial="SHARED" />);
     await screen.findByRole("alert");
