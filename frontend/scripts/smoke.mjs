@@ -1,5 +1,5 @@
 // Browser integration against real local contracts and the real backend.
-// The injected wallet bridge and PDF upload response are simulated, not MetaMask/IPFS services.
+// The wallet bridge is simulated; --real-ipfs uses Kubo instead of a simulated upload.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -14,6 +14,9 @@ const frontend = fileURLToPath(new URL("../", import.meta.url));
 const root = path.dirname(frontend.replace(/[\\/]$/, ""));
 const rpcUrl = "http://127.0.0.1:18545";
 const processes = [];
+const realIpfs = process.argv.includes("--real-ipfs");
+const kuboApiUrl = process.env.SMOKE_KUBO_API_URL || "http://127.0.0.1:5001";
+const reportPdf = Buffer.from("%PDF-1.4\nTest report\n%%EOF");
 let server, browser, page;
 const provider = new JsonRpcProvider(rpcUrl);
 function start(args, cwd, env = {}) {
@@ -56,6 +59,13 @@ function artifact(name) {
   );
 }
 try {
+  if (realIpfs) {
+    const response = await fetch(kuboApiUrl + "/api/v0/version", {
+      method: "POST",
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(response.ok, true, "Start Kubo before running test:e2e");
+  }
   const edge =
     process.env.BROWSER_EXECUTABLE ||
     [
@@ -113,12 +123,14 @@ try {
       PARTICIPANT_REGISTRY_ADDRESS: await registry.getAddress(),
       PRODUCT_TRACEABILITY_ADDRESS: await traceability.getAddress(),
       IPFS_PROVIDER: "kubo",
+      KUBO_API_URL: kuboApiUrl,
     },
   );
   await ready("http://127.0.0.1:13001/api/batches/MISSING", backend);
   Object.assign(process.env, {
     VITE_CHAIN_ID: "31337",
     VITE_CHAIN_NAME: "Hardhat Local",
+    VITE_PUBLIC_BASE_URL: "http://127.0.0.1:15173",
     VITE_PARTICIPANT_REGISTRY_ADDRESS: await registry.getAddress(),
     VITE_PRODUCT_TRACEABILITY_ADDRESS: await traceability.getAddress(),
   });
@@ -190,13 +202,14 @@ try {
     { accounts },
   );
   const cid = "b" + "a".repeat(58);
-  await page.route("**/api/reports?*", (route) =>
-    route.fulfill({
-      status: 201,
-      contentType: "application/json",
-      body: JSON.stringify({ cid, reportRef: "ipfs://" + cid }),
-    }),
-  );
+  if (!realIpfs)
+    await page.route("**/api/reports?*", (route) =>
+      route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ cid, reportRef: "ipfs://" + cid }),
+      }),
+    );
   await page.goto("http://127.0.0.1:15173");
   await page
     .getByRole("heading", { name: "Your organization starts here." })
@@ -269,13 +282,11 @@ try {
   await switchAccount(2, "Demo Inspector");
   console.log("Batch created; recording inspection.");
   await openBatch();
-  await page
-    .getByLabel("Inspection report (PDF)")
-    .setInputFiles({
-      name: "inspection.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.4\nTest report"),
-    });
+  await page.getByLabel("Inspection report (PDF)").setInputFiles({
+    name: "inspection.pdf",
+    mimeType: "application/pdf",
+    buffer: reportPdf,
+  });
   await page.getByRole("button", { name: "Upload PDF to IPFS" }).click();
   await page.waitForFunction(() =>
     document
@@ -335,6 +346,79 @@ try {
     path: path.join(frontend, "test-results/retailer-mobile.png"),
     fullPage: true,
   });
+  if (realIpfs) {
+    const publicContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    await publicContext.addInitScript(() => {
+      Object.defineProperty(window, "ethereum", {
+        get() {
+          throw new Error("Public verification accessed a wallet");
+        },
+      });
+    });
+    const publicPage = await publicContext.newPage();
+    publicPage.on("pageerror", (error) => browserErrors.push(error.message));
+    const origin = "http://127.0.0.1:15173";
+    const qrUrls = await page.locator(".qr-url").allTextContents();
+    assert(qrUrls.includes(origin + "/verify/batches/DAPP-SMOKE"));
+    assert(qrUrls.includes(origin + "/verify/serials/DAPP-SN-1"));
+    for (const [kind, identifier] of [
+      ["batches", "DAPP-SMOKE"],
+      ["serials", "DAPP-SN-1"],
+    ]) {
+      await publicPage.goto(`${origin}/verify/${kind}/${identifier}`);
+      await publicPage
+        .getByRole("heading", { name: identifier, exact: true })
+        .waitFor();
+      await publicPage
+        .getByText("Passed inspection", { exact: true })
+        .waitFor();
+      await publicPage.getByText("Demo Retailer", { exact: true }).waitFor();
+      assert.equal(
+        await publicPage.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+      );
+    }
+    const reportLink = await publicPage
+      .getByRole("link", { name: "Open inspection report (PDF)" })
+      .getAttribute("href");
+    assert(reportLink.startsWith("/api/reports/"));
+    const downloaded = await publicPage.request.get(origin + reportLink);
+    assert.equal(downloaded.status(), 200);
+    assert.match(downloaded.headers()["content-type"], /application\/pdf/);
+    assert.deepEqual(await downloaded.body(), reportPdf);
+    await publicPage.getByLabel("Certificate PDF").setInputFiles({
+      name: "inspection.pdf",
+      mimeType: "application/pdf",
+      buffer: reportPdf,
+    });
+    await publicPage
+      .getByText("Match: this file is identical to the stored certificate.", {
+        exact: true,
+      })
+      .waitFor();
+    await publicPage.getByLabel("Certificate PDF").setInputFiles({
+      name: "changed.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.concat([reportPdf, Buffer.from("changed")]),
+    });
+    await publicPage
+      .getByText("No match: this file differs from the stored certificate.", {
+        exact: true,
+      })
+      .waitFor();
+    await publicPage.screenshot({
+      path: path.join(frontend, "test-results/public-real-mobile.png"),
+      fullPage: true,
+    });
+    await publicContext.close();
+    console.log(
+      "PASS: real Kubo upload/download, on-chain inspection, typed public QR URLs, wallet-free serial/batch verification, PDF match/mismatch, and mobile layout.",
+    );
+  }
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

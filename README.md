@@ -2,19 +2,19 @@
 
 This project focuses on developing a blockchain-based application for tracking laptop computers throughout the supply chain, from manufacturing and quality inspection to distribution, retail, and final product verification.
 
-The main idea is to create a shared and verifiable record of the important activities that take place as products move between different organizations. Instead of relying on separate records maintained by each participant, the system will allow authorized organizations to register and access relevant information through a common platform.
+The system creates a shared and verifiable record of the important activities that take place as products move between different organizations. Authorized organizations register and access relevant information through a common platform.
 
 The project combines blockchain technology, smart contracts, and a web application to demonstrate how product traceability can be implemented in a practical supply chain scenario.
 
-The initial implementation will focus on laptop batches, while also maintaining individual serial numbers to identify the devices belonging to each batch.
+The implementation tracks laptop batches and maintains individual serial numbers to identify the devices belonging to each batch.
 
 ## 1. Project overview
 
 Product traceability is an important part of supply chain management, particularly for electronic devices that pass through several organizations before reaching customers. A laptop may be manufactured by one company, inspected by another, transported through a distributor, and eventually delivered to a retailer. During this process, information about its origin, quality, and movement is recorded at different stages.
 
-The proposed system aims to bring these records together by using blockchain as a shared source of traceability information. Each participating organization will have a defined role and will only be allowed to perform operations relevant to its responsibilities. For example, manufacturers will register new product batches, independent quality inspectors will record inspection results, and distributors and retailers will confirm the receipt of products.
+The system brings these records together by using blockchain as a shared source of traceability information. Each participating organization has a defined role and performs operations relevant to its responsibilities. Manufacturers register new product batches, independent quality inspectors record inspection results, and distributors and retailers confirm the receipt of products.
 
-The system provides a public verification feature. By scanning a QR code, a consumer will be able to access information about a laptop's origin, quality inspection, and recorded supply chain history.
+The system provides a public verification feature. By scanning a QR code, a consumer can access information about a laptop's origin, quality inspection, and recorded supply chain history.
 
 The purpose of the project is not to replace an entire supply chain management platform. Instead, it focuses on the activities where having a shared, verifiable record can improve transparency and make product information easier to verify.
 
@@ -432,6 +432,15 @@ The public page uses the read API for product data and history (`/api/serials/:s
 
 Certificate hashing uses the browser's Web Crypto API and requires HTTPS or a localhost secure context. A phone opening a plain HTTP LAN address can view the product page and report, but certificate comparison requires the frontend to be served over HTTPS.
 
+To verify a batch from a phone on the local network:
+
+1. Start Hardhat, deploy the contracts, and configure the backend and frontend with the same deployment addresses. Start Kubo and the backend, then register and inspect a batch through the organization workspace.
+2. Run `ipconfig` on the computer and find its Wi-Fi or Ethernet IPv4 address. Use that address in `VITE_PUBLIC_BASE_URL`, for example `http://192.168.1.20:5173`. A phone's `localhost` refers to the phone itself.
+3. From `frontend/`, run `npm run dev -- --host 0.0.0.0`. Restart Vite after changing `.env`. If Windows asks, allow the development server on the private network. Keep the backend and Kubo bound locally; Vite forwards `/api` requests to the backend.
+4. Connect the phone to the same network. First open `http://192.168.1.20:5173/verify` in its browser. If it cannot connect, check the computer's address, network isolation, and the private-network firewall rule for port `5173`.
+5. In the computer's organization workspace, open the batch and expand **Public QR codes**. Scan the batch QR with the phone camera, then scan the laptop serial QR. Check the identifiers, quality result, current holder, history, and **Open inspection report (PDF)**. No wallet is needed on the phone.
+6. To compare a certificate on the phone, serve the frontend through HTTPS with a certificate trusted by that phone and use its HTTPS address for `VITE_PUBLIC_BASE_URL`. Over plain LAN HTTP, perform the comparison on the computer at `http://localhost:5173` instead.
+
 Production hosting must serve the app for every `/verify/*` path (a rewrite to `index.html`) and route `/api` to the backend. Set `VITE_PUBLIC_BASE_URL` to the frontend's reachable HTTPS address before building. Hosted deployment and physical phone scanning require verification in the chosen environment.
 
 #### Frontend verification
@@ -442,6 +451,7 @@ npm test                # roles, transactions, public routes, history navigation
 npm run build           # TypeScript check and production build
 npm run test:browser     # isolated browser + Hardhat + backend integration
 npm run test:public-browser # public page + read/report API integration
+npm run test:e2e         # complete organization/public flow with real local Kubo
 ```
 
 The browser test requires installed dependencies in all three folders, compiled contract artifacts (`npm run compile` in `smart-contracts/`), and a locally installed Chromium browser. It detects Edge/Chrome on Windows and Chromium/Chrome on Linux; set `BROWSER_EXECUTABLE` to an executable path if needed. It starts its own Hardhat node on `18545`, backend on `13001`, and Vite on `15173`, and stops them afterward. Keep those ports free. Screenshots go to ignored `frontend/test-results/`.
@@ -449,6 +459,17 @@ The browser test requires installed dependencies in all three folders, compiled 
 The public browser test uses the real React page and Express read/report API with deterministic chain and IPFS fixtures. It checks serial and batch routes, identifier selection, Back/Forward navigation, PDF comparison, report freshness, immutable CID downloads, service errors, and the mobile layout while asserting that no wallet is accessed. It starts an API on `13002` and Vite on `15174`, requires an installed Chromium browser and the frontend/backend dependencies, and stops its services afterward. It does not require a running blockchain or IPFS node. A physical phone scan remains a separate deployment check.
 
 The organization browser test performs registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. The separate manual walkthrough below verifies actual MetaMask signing and local Kubo storage through the dApp.
+
+`npm run test:e2e` uses the same isolated Hardhat/backend/browser setup with a real running Kubo node. Start `ipfs daemon` first; the test defaults to `http://127.0.0.1:5001`. Set `SMOKE_KUBO_API_URL` to use another local Kubo RPC address. The test uploads a test PDF through the backend, records its returned CID on-chain, completes both custody transfers, follows the generated batch and serial QR URLs in a separate browser context that rejects wallet access, downloads the PDF by CID, and checks matching and changed copies. It also checks the public layout at a phone-sized viewport. The wallet bridge remains simulated. Kubo is supplied by the caller and stays running after the test; the test pins a small test report. A physical camera scan and the phone's network access are checked with the steps above.
+
+<details>
+<summary>Public verification and certificate comparison on a mobile viewport</summary>
+
+This automated browser capture uses real local Hardhat contracts and offline Kubo storage. The batch has reached the retailer, and the public page displays its inspection and both accepted transfers without accessing a wallet. Selecting a changed copy of the report produces **No match** and shows both SHA-256 hashes. This is a browser viewport check, not a physical phone-camera test.
+
+![Public laptop verification with supply chain history and a changed certificate detected](docs/screenshots/public-verification/mobile-certificate-check.png)
+
+</details>
 
 #### Completed manual walkthrough (2026-12-02)
 
@@ -570,7 +591,7 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
 | IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented; automated adapter/API tests and manual dApp verification with real local Kubo |
 | Role-based React + MetaMask organization dApp | Implemented; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
-| Public serial/batch verification page and QR generation (UC-09, UC-10, FR-15, FR-16, NFR-08) | Implemented; automated route, lookup, navigation, QR-link, and document-comparison tests |
+| Public serial/batch verification page and QR generation (UC-09, UC-10, FR-15, FR-16, NFR-08) | Implemented; automated route, navigation, QR-link, document-comparison, and browser integration checks with real local Hardhat and Kubo |
 | Deployment | Local Hardhat supported; hosted use requires a reachable Ethereum RPC, an IPFS provider, HTTPS, and frontend/API routing configuration |
 
 The system provides wallet-based organization workflows, IPFS inspection report storage, and wallet-free public verification through serial and batch QR links. The local organization demonstration and automated checks cover the implemented application; production deployment depends on the selected hosting, network, and storage configuration.

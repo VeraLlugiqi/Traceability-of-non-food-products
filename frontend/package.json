@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "node scripts/smoke.mjs",
+    "test:e2e": "node scripts/smoke.mjs --real-ipfs",
     "test:public-browser": "node scripts/public-verification.mjs",
     "format": "prettier --write src test scripts vite.config.ts tsconfig.json package.json index.html",
     "sync:contracts": "node scripts/sync-contracts.mjs"
