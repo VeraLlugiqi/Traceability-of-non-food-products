@@ -1,8 +1,4 @@
-import type {
-  BatchDetails,
-  BatchHistory,
-  OrganizationView,
-} from "./domain";
+import type { BatchDetails, BatchHistory, OrganizationView } from "./domain";
 import type {
   HistoryEvent,
   InspectionEvent,
@@ -39,17 +35,28 @@ export type QualityStatus = "passed" | "failed" | "pending";
 
 const VERIFY_PREFIX = "/verify";
 
-export function parseVerifyPath(
-  pathname: string,
-): { identifier: string | null } | null {
+export type VerificationKind = "auto" | "serial" | "batch";
+export interface VerificationRoute {
+  identifier: string | null;
+  kind: VerificationKind;
+}
+
+export function parseVerifyPath(pathname: string): VerificationRoute | null {
   if (pathname !== VERIFY_PREFIX && !pathname.startsWith(VERIFY_PREFIX + "/"))
     return null;
-  const rest = pathname.slice(VERIFY_PREFIX.length).replace(/^\/+|\/+$/g, "");
-  if (!rest) return { identifier: null };
+  const rest = pathname.slice(VERIFY_PREFIX.length).replace(/^\/+/, "");
+  if (!rest) return { identifier: null, kind: "auto" };
+  const typed = /^(serials|batches)\/(.*)$/.exec(rest);
+  const kind = typed ? (typed[1] === "serials" ? "serial" : "batch") : "auto";
   try {
-    return { identifier: decodeURIComponent(rest) };
+    return {
+      identifier:
+        decodeURIComponent((typed ? typed[2] : rest).replace(/\/+$/, "")) ||
+        null,
+      kind,
+    };
   } catch {
-    return { identifier: null };
+    return { identifier: null, kind };
   }
 }
 
@@ -61,8 +68,19 @@ export function publicBaseUrl(
   return (configured || origin).replace(/\/+$/, "");
 }
 
-export function verifyUrl(identifier: string, baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, "") + VERIFY_PREFIX + "/" + encodeURIComponent(identifier);
+export function verifyUrl(
+  identifier: string,
+  baseUrl: string,
+  kind: VerificationKind = "auto",
+): string {
+  const prefix =
+    kind === "batch" ? "/batches/" : kind === "serial" ? "/serials/" : "/";
+  return (
+    baseUrl.replace(/\/+$/, "") +
+    VERIFY_PREFIX +
+    prefix +
+    encodeURIComponent(identifier)
+  );
 }
 
 export function qualityStatus(product: VerifiedProduct): QualityStatus {
@@ -140,6 +158,7 @@ const isMissing = (reply: Reply, message: string) =>
 export async function verifyProduct(
   identifier: string,
   fetchFn: typeof fetch = fetch,
+  kind: VerificationKind = "auto",
 ): Promise<VerifiedProduct> {
   const query = identifier.trim();
   if (!query) throw new VerifyError("Enter a serial number or batch ID.");
@@ -158,23 +177,43 @@ export async function verifyProduct(
     | "custodian"
   >;
 
-  const bySerial = await get("/api/serials/" + encoded, fetchFn);
-  if (bySerial.status === 200) {
-    summary = bySerial.body as unknown as PublicProduct;
-    serialNumber = (bySerial.body as unknown as PublicProduct).serialNumber;
-  } else if (isMissing(bySerial, "Serial number not found")) {
-    const byBatch = await get("/api/batches/" + encoded, fetchFn);
-    if (byBatch.status === 200) summary = byBatch.body as unknown as BatchDetails;
-    else if (isMissing(byBatch, "Batch not found"))
-      throw new VerifyError(
-        "No product matches “" +
-          query +
-          "”. Check the serial number or batch ID and try again.",
-      );
-    else throw failure(byBatch);
-  } else {
+  const [bySerial, byBatch] = await Promise.all([
+    kind === "batch" ? null : get("/api/serials/" + encoded, fetchFn),
+    kind === "serial" ? null : get("/api/batches/" + encoded, fetchFn),
+  ]);
+  if (
+    bySerial &&
+    bySerial.status !== 200 &&
+    !isMissing(bySerial, "Serial number not found")
+  )
     throw failure(bySerial);
+  if (
+    byBatch &&
+    byBatch.status !== 200 &&
+    !isMissing(byBatch, "Batch not found")
+  )
+    throw failure(byBatch);
+  const serial =
+    bySerial?.status === 200
+      ? (bySerial.body as unknown as PublicProduct)
+      : null;
+  const batch =
+    byBatch?.status === 200 ? (byBatch.body as unknown as BatchDetails) : null;
+  if (serial && batch && serial.batchId !== batch.batchId) {
+    throw new VerifyError(
+      "This identifier matches both a serial number and a batch ID. Choose Serial number or Batch ID to continue.",
+    );
   }
+  if (serial) {
+    summary = serial;
+    serialNumber = serial.serialNumber;
+  } else if (batch) summary = batch;
+  else
+    throw new VerifyError(
+      "No product matches “" +
+        query +
+        "”. Check the serial number or batch ID and try again.",
+    );
 
   const historyReply = await get(
     "/api/batches/" + encodeURIComponent(summary.batchId) + "/history",
@@ -205,13 +244,16 @@ export async function verifyProduct(
   };
 }
 
-export function reportUrl(batchId: string): string {
+export function reportUrl(batchId: string, reportRef?: string): string {
+  if (reportRef?.startsWith("ipfs://"))
+    return "/api/reports/" + encodeURIComponent(reportRef.slice(7));
   return "/api/batches/" + encodeURIComponent(batchId) + "/report";
 }
 
 export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw new VerifyError("This browser cannot compute file hashes.");
+  if (!subtle)
+    throw new VerifyError("This browser cannot compute file hashes.");
   const digest = await subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -223,7 +265,8 @@ function readBytes(blob: Blob): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(new VerifyError("The file could not be read."));
+    reader.onerror = () =>
+      reject(new VerifyError("The file could not be read."));
     reader.readAsArrayBuffer(blob);
   });
 }
@@ -242,7 +285,7 @@ export async function checkDocument(
 ): Promise<DocumentCheck> {
   let response: Response;
   try {
-    response = await fetchFn(reportUrl(batchId));
+    response = await fetchFn(reportUrl(batchId), { cache: "no-store" });
   } catch {
     throw new VerifyError(
       "The stored certificate could not be downloaded. Please try again.",

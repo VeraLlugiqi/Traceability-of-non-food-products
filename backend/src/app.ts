@@ -67,19 +67,19 @@ function registerReportRoutes(app: express.Express, reports: ReportService) {
   app.get(
     "/api/reports/:cid",
     asyncHandler(async (req, res) => {
-      sendReport(res, await reports.getByCid(pathParam(req.params.cid)));
+      sendReport(res, await reports.getByCid(pathParam(req.params.cid)), "immutable");
     }),
   );
 
   app.get(
     "/api/batches/:batchId/report",
     asyncHandler(async (req, res) => {
-      sendReport(res, await reports.getForBatch(pathParam(req.params.batchId)));
+      sendReport(res, await reports.getForBatch(pathParam(req.params.batchId)), "latest");
     }),
   );
 }
 
-function sendReport(res: Response, report: StoredReport) {
+function sendReport(res: Response, report: StoredReport, cache: "immutable" | "latest") {
   res
     .status(200)
     .set({
@@ -87,7 +87,7 @@ function sendReport(res: Response, report: StoredReport) {
       "Content-Disposition": `inline; filename="report-${report.cid}.pdf"`,
       "X-Content-SHA256": report.sha256,
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": cache === "immutable" ? "public, max-age=31536000, immutable" : "no-store",
     })
     .send(report.data);
 }

@@ -2,19 +2,19 @@
 
 This project focuses on developing a blockchain-based application for tracking laptop computers throughout the supply chain, from manufacturing and quality inspection to distribution, retail, and final product verification.
 
-The main idea is to create a shared and verifiable record of the important activities that take place as products move between different organizations. Instead of relying on separate records maintained by each participant, the system will allow authorized organizations to register and access relevant information through a common platform.
+The system creates a shared and verifiable record of the important activities that take place as products move between different organizations. Authorized organizations register and access relevant information through a common platform.
 
 The project combines blockchain technology, smart contracts, and a web application to demonstrate how product traceability can be implemented in a practical supply chain scenario.
 
-The initial implementation will focus on laptop batches, while also maintaining individual serial numbers to identify the devices belonging to each batch.
+The implementation tracks laptop batches and maintains individual serial numbers to identify the devices belonging to each batch.
 
 ## 1. Project overview
 
 Product traceability is an important part of supply chain management, particularly for electronic devices that pass through several organizations before reaching customers. A laptop may be manufactured by one company, inspected by another, transported through a distributor, and eventually delivered to a retailer. During this process, information about its origin, quality, and movement is recorded at different stages.
 
-The proposed system aims to bring these records together by using blockchain as a shared source of traceability information. Each participating organization will have a defined role and will only be allowed to perform operations relevant to its responsibilities. For example, manufacturers will register new product batches, independent quality inspectors will record inspection results, and distributors and retailers will confirm the receipt of products.
+The system brings these records together by using blockchain as a shared source of traceability information. Each participating organization has a defined role and performs operations relevant to its responsibilities. Manufacturers register new product batches, independent quality inspectors record inspection results, and distributors and retailers confirm the receipt of products.
 
-The system will also provide a public verification feature. By scanning a QR code, a consumer will be able to access information about a laptop's origin, quality inspection, and recorded supply chain history.
+The system provides a public verification feature. By scanning a QR code, a consumer can access information about a laptop's origin, quality inspection, and recorded supply chain history.
 
 The purpose of the project is not to replace an entire supply chain management platform. Instead, it focuses on the activities where having a shared, verifiable record can improve transparency and make product information easier to verify.
 
@@ -333,6 +333,8 @@ Reports are PDF files stored off-chain on IPFS (NFR-10). Only the reference (`ip
 | `GET` | `/api/reports/:cid` | The stored PDF, with `X-Content-SHA256` for integrity checks |
 | `GET` | `/api/batches/:batchId/report` | The PDF of the batch's latest inspection (UC-10) |
 
+Report URLs containing a CID identify a fixed document and can be cached. The latest-report URL for a batch returns the current inspection document with `Cache-Control: no-store`. The public page links each displayed inspection directly to its report CID.
+
 Errors: `400` for an empty file, a non-PDF, or an invalid CID; `413` above `MAX_REPORT_BYTES` (default 10 MB); `415` for another content type; `404` when there is no report or the stored reference is not an `ipfs://` one; `503`/`504`/`502` when the IPFS service is unreachable, times out, or fails.
 
 Choose the storage provider with `IPFS_PROVIDER` in `backend/.env`:
@@ -350,7 +352,7 @@ The automated tests use a simulated IPFS service and a stubbed HTTP client. The 
 
 Missing serial numbers and batch IDs return `404`. A blank identifier returns `400`. If the RPC node cannot be reached, the API returns `503`. A contract call that fails for another reason, such as a wrong address, returns `502`. The response body is `{ "error": "..." }` and includes `serialNumber` or `batchId` when those identify the missing record. Report references in the product and history responses are returned as stored on-chain; use the report endpoints above to fetch the file.
 
-### Organization dApp (PR #5)
+### Organization dApp
 
 The React + TypeScript dApp uses ethers v6 and MetaMask. Organization identity, role, active status, and administrator ownership are read from `ParticipantRegistry`. The UI offers only the actions applicable to the connected wallet and loaded batch. Smart contracts enforce authorization for every transaction.
 
@@ -394,7 +396,7 @@ These names are local MetaMask labels only. Renaming an account does not registe
 <details>
 <summary>View the five renamed MetaMask accounts used in the demonstration</summary>
 
-![MetaMask account list with separate Administrator, Manufacturer, Inspector, Distributor, and Retailer wallets matching the documented Hardhat addresses](docs/screenshots/pr-5/09-metamask-role-accounts.png)
+![MetaMask account list with separate Administrator, Manufacturer, Inspector, Distributor, and Retailer wallets matching the documented Hardhat addresses](docs/screenshots/organization-workflow/09-metamask-role-accounts.png)
 
 </details>
 
@@ -411,34 +413,63 @@ Use **Find a batch** to open a batch's details, serials, inspection reports, and
 
 PDF upload and inspection signing are separate steps: uploading stores the file, then the inspector signs `recordInspection(batchId, passed, reportRef)`. If signing is rejected, the uploaded CID remains available to retry. Inspection reports open through the backend report endpoints. The wallet-free public page is described in the next section.
 
-#### Public verification and QR codes (PR #6)
+#### Public verification and QR codes
 
 Consumers do not need MetaMask. The public page runs in the same frontend (`npm run dev`, then open `http://127.0.0.1:5173/verify`) and never connects to a wallet or sends a transaction.
 
-- `/verify` shows a search box for a laptop **serial number** or a **batch ID**.
-- `/verify/<serial or batch ID>` opens the result directly. This is the link a QR code contains, for example `/verify/LAP-SN-001`.
+- `/verify` shows a search box and a **Search by** selector: serial number, batch ID, or automatic identification.
+- `/verify/serials/<serial>` opens a specific laptop, for example `/verify/serials/LAP-SN-001`.
+- `/verify/batches/<batchId>` opens a specific batch, for example `/verify/batches/LAP-2026-001`.
+- `/verify/<identifier>` accepts automatic identification. If the same text is used as a batch ID and a serial belonging to another batch, the visitor chooses **Serial number** or **Batch ID** to identify the intended record.
 - The result shows the model, manufacturer, manufacturing date, batch size, current holder and stage, a plain-language quality status (**Passed inspection**, **Failed inspection**, or **Not inspected yet**), and the supply chain history in order. A pending transfer is labelled as awaiting acceptance.
-- The **Quality certificate** section opens the inspection PDF through `/api/batches/:batchId/report`. A visitor can also choose their own copy of the PDF: the browser hashes both files with SHA-256 and shows whether they match. The chosen file is not uploaded.
-- The organization app's landing page links to the public page. Once a batch is open, **Public QR codes** shows a QR code for the batch ID and for any serial number, each with a **Download SVG** button. A QR code contains only the public link.
+- The **Quality certificate** section opens the displayed inspection's PDF through its CID at `/api/reports/:cid`. A visitor can also choose their own copy of the PDF: the browser hashes both files with SHA-256 and shows whether they match. The chosen file is not uploaded.
+- The organization app's landing page links to the public page. Once a batch is open, **Public QR codes** shows a QR code for the batch ID and for any serial number, each with a **Download SVG** button. Batch and laptop QR codes use their respective public routes and contain only a link.
+- The search value, selected identifier type, and displayed result follow the URL when the visitor uses the browser's Back and Forward buttons.
 
-The public page uses the existing read API (`/api/serials/:serial`, `/api/batches/:batchId`, `/api/batches/:batchId/history`, `/api/batches/:batchId/report`), so the backend is unchanged. A search first tries the serial number and then the batch ID.
+The public page uses the read API for product data and history (`/api/serials/:serial`, `/api/batches/:batchId`, `/api/batches/:batchId/history`) and the report endpoints for PDFs. A serial-specific or batch-specific link queries only the requested identifier type. Automatic identification checks both types before selecting a record. Searching, viewing history, and retrieving a report do not require a wallet.
 
 `VITE_PUBLIC_BASE_URL` (optional, in `frontend/.env`) sets the address written into QR codes. It defaults to the address the page was opened from. To scan a QR code with a phone on the same network, set it to your computer's address, for example `http://192.168.1.20:5173`, and start Vite so it is reachable from the network. `npm run dev` binds to `127.0.0.1` only, so run `npx vite --host` for that. The backend must also be reachable through the Vite `/api` proxy.
 
-Production hosting must serve the app for every `/verify/*` path (a rewrite to `index.html`) and route `/api` to the backend. That is not set up here. Automated tests were not added for this page; it was checked with the TypeScript build and by hand.
+Certificate hashing uses the browser's Web Crypto API and requires HTTPS or a localhost secure context. A phone opening a plain HTTP LAN address can view the product page and report, but certificate comparison requires the frontend to be served over HTTPS.
+
+To verify a batch from a phone on the local network:
+
+1. Start Hardhat, deploy the contracts, and configure the backend and frontend with the same deployment addresses. Start Kubo and the backend, then register and inspect a batch through the organization workspace.
+2. Run `ipconfig` on the computer and find its Wi-Fi or Ethernet IPv4 address. Use that address in `VITE_PUBLIC_BASE_URL`, for example `http://192.168.1.20:5173`. A phone's `localhost` refers to the phone itself.
+3. From `frontend/`, run `npm run dev -- --host 0.0.0.0`. Restart Vite after changing `.env`. If Windows asks, allow the development server on the private network. Keep the backend and Kubo bound locally; Vite forwards `/api` requests to the backend.
+4. Connect the phone to the same network. First open `http://192.168.1.20:5173/verify` in its browser. If it cannot connect, check the computer's address, network isolation, and the private-network firewall rule for port `5173`.
+5. In the computer's organization workspace, open the batch and expand **Public QR codes**. Scan the batch QR with the phone camera, then scan the laptop serial QR. Check the identifiers, quality result, current holder, history, and **Open inspection report (PDF)**. No wallet is needed on the phone.
+6. To compare a certificate on the phone, serve the frontend through HTTPS with a certificate trusted by that phone and use its HTTPS address for `VITE_PUBLIC_BASE_URL`. Over plain LAN HTTP, perform the comparison on the computer at `http://localhost:5173` instead.
+
+Production hosting must serve the app for every `/verify/*` path (a rewrite to `index.html`) and route `/api` to the backend. Set `VITE_PUBLIC_BASE_URL` to the frontend's reachable HTTPS address before building. Hosted deployment and physical phone scanning require verification in the chosen environment.
 
 #### Frontend verification
 
 ```bash
 cd frontend             # from the repository root
-npm test                # role permissions, input validation, transaction handling, UI visibility
+npm test                # roles, transactions, public routes, history navigation, QR links, PDF comparison
 npm run build           # TypeScript check and production build
 npm run test:browser     # isolated browser + Hardhat + backend integration
+npm run test:public-browser # public page + read/report API integration
+npm run test:e2e         # complete organization/public flow with real local Kubo
 ```
 
 The browser test requires installed dependencies in all three folders, compiled contract artifacts (`npm run compile` in `smart-contracts/`), and a locally installed Chromium browser. It detects Edge/Chrome on Windows and Chromium/Chrome on Linux; set `BROWSER_EXECUTABLE` to an executable path if needed. It starts its own Hardhat node on `18545`, backend on `13001`, and Vite on `15173`, and stops them afterward. Keep those ports free. Screenshots go to ignored `frontend/test-results/`.
 
-This test performs organization registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. The separate manual walkthrough below verifies actual MetaMask signing and local Kubo storage through the dApp.
+The public browser test uses the real React page and Express read/report API with deterministic chain and IPFS fixtures. It checks serial and batch routes, identifier selection, Back/Forward navigation, PDF comparison, report freshness, immutable CID downloads, service errors, and the mobile layout while asserting that no wallet is accessed. It starts an API on `13002` and Vite on `15174`, requires an installed Chromium browser and the frontend/backend dependencies, and stops its services afterward. It does not require a running blockchain or IPFS node. A physical phone scan remains a separate deployment check.
+
+The organization browser test performs registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. The separate manual walkthrough below verifies actual MetaMask signing and local Kubo storage through the dApp.
+
+`npm run test:e2e` uses the same isolated Hardhat/backend/browser setup with a real running Kubo node. Start `ipfs daemon` first; the test defaults to `http://127.0.0.1:5001`. Set `SMOKE_KUBO_API_URL` to use another local Kubo RPC address. The test uploads a test PDF through the backend, records its returned CID on-chain, completes both custody transfers, follows the generated batch and serial QR URLs in a separate browser context that rejects wallet access, downloads the PDF by CID, and checks matching and changed copies. It also checks the public layout at a phone-sized viewport. The wallet bridge remains simulated. Kubo is supplied by the caller and stays running after the test; the test pins a small test report. A physical camera scan and the phone's network access are checked with the steps above.
+
+<details>
+<summary>Public verification and certificate comparison on a mobile viewport</summary>
+
+This automated browser capture uses real local Hardhat contracts and offline Kubo storage. The batch has reached the retailer, and the public page displays its inspection and both accepted transfers without accessing a wallet. Selecting a changed copy of the report produces **No match** and shows both SHA-256 hashes. This is a browser viewport check, not a physical phone-camera test.
+
+![Public laptop verification with supply chain history and a changed certificate detected](docs/screenshots/public-verification/mobile-certificate-check.png)
+
+</details>
 
 #### Completed manual walkthrough (2026-12-02)
 
@@ -451,11 +482,11 @@ The following flow was completed in Microsoft Edge with the real MetaMask extens
 5. Connected Demo Manufacturer and initiated transfer to Demo Distributor. Custody remained with the manufacturer while pending. Connected Demo Distributor and signed **Accept custody transfer**; custody and stage changed to the distributor.
 6. Connected Demo Distributor and initiated transfer to Demo Retailer. Connected Demo Retailer and accepted it. The final record showed status `Approved`, stage `Retailer`, current custodian `Demo Retailer`, and **At the final supply chain stage**, with no further transfer action.
 
-The backend was also queried after the walkthrough: batch details and history returned `200`, history contained creation, the passed inspection, and two accepted transfers in order, and the latest-report endpoint returned the uploaded PDF (`200`, `application/pdf`, 20,787 bytes). This confirms the complete local organization workflow, including real wallet signatures and report storage/retrieval. Offline Kubo validation covers local storage and retrieval only; public IPFS replication, real Pinata, Sepolia, production hosting, and the future public QR page were not part of this walkthrough. Restarting Hardhat clears the demo's on-chain records.
+The backend was also queried after the walkthrough: batch details and history returned `200`, history contained creation, the passed inspection, and two accepted transfers in order, and the latest-report endpoint returned the uploaded PDF (`200`, `application/pdf`, 20,787 bytes). This confirms the complete local organization workflow, including real wallet signatures and report storage/retrieval. Offline Kubo validation covers local storage and retrieval only; public IPFS replication, real Pinata, Sepolia, production hosting, and public QR verification were not part of this organization walkthrough. Restarting Hardhat clears the demo's on-chain records.
 
 #### Screenshots of the manual walkthrough
 
-The original screenshots from the 2026-12-02 walkthrough are stored in [`docs/screenshots/pr-5/`](docs/screenshots/pr-5/). They were copied unchanged from the manual browser session; these are not the simulated-wallet screenshots produced by `test:browser`. The renamed MetaMask accounts are shown in the setup section above. Expand each image below to follow the actions and their results. The organization-registry image is an overview captured after all four participants had been registered; the remaining images follow the batch lifecycle.
+The original screenshots from the 2026-12-02 walkthrough are stored in [`docs/screenshots/organization-workflow/`](docs/screenshots/organization-workflow/). They were copied unchanged from the manual browser session; these are not the simulated-wallet screenshots produced by `test:browser`. The renamed MetaMask accounts are shown in the setup section above. Expand each image below to follow the actions and their results. The organization-registry image is an overview captured after all four participants had been registered; the remaining images follow the batch lifecycle.
 
 **1. Register the participating organizations**
 
@@ -464,7 +495,7 @@ The administrator connected the first Hardhat account, opened **Organizations**,
 <details>
 <summary>View the four registered organizations</summary>
 
-![Administrator registry with Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer active](docs/screenshots/pr-5/01-organization-registry.png)
+![Administrator registry with Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer active](docs/screenshots/organization-workflow/01-organization-registry.png)
 
 </details>
 
@@ -475,7 +506,7 @@ After switching to the manufacturer's wallet and refreshing the dApp, **Create a
 <details>
 <summary>View batch creation and the MetaMask confirmation request</summary>
 
-![Manufacturer batch form alongside the real MetaMask transaction confirmation on Hardhat Local](docs/screenshots/pr-5/02-batch-creation-metamask.png)
+![Manufacturer batch form alongside the real MetaMask transaction confirmation on Hardhat Local](docs/screenshots/organization-workflow/02-batch-creation-metamask.png)
 
 </details>
 
@@ -486,7 +517,7 @@ The active inspector connected its own wallet, refreshed the dApp, and opened `L
 <details>
 <summary>View the uploaded PDF and populated IPFS reference</summary>
 
-![Inspection form after PDF upload with a populated ipfs report reference and the Passed result selected](docs/screenshots/pr-5/03-ipfs-report-upload.png)
+![Inspection form after PDF upload with a populated ipfs report reference and the Passed result selected](docs/screenshots/organization-workflow/03-ipfs-report-upload.png)
 
 </details>
 
@@ -497,7 +528,7 @@ The inspector selected **Passed**, clicked **Record inspection**, and confirmed 
 <details>
 <summary>View the approved batch and inspection history</summary>
 
-![Approved laptop batch with Quality inspection passed and the Open inspection PDF link in its history](docs/screenshots/pr-5/04-inspection-approved.png)
+![Approved laptop batch with Quality inspection passed and the Open inspection PDF link in its history](docs/screenshots/organization-workflow/04-inspection-approved.png)
 
 </details>
 
@@ -508,7 +539,7 @@ The manufacturer reopened the approved batch, entered the active distributor's w
 <details>
 <summary>View the pending transfer and the distributor's acceptance action</summary>
 
-![Pending transfer from Demo Manufacturer to Demo Distributor while the manufacturer remains custodian and the recipient can accept](docs/screenshots/pr-5/05-distributor-transfer-pending.png)
+![Pending transfer from Demo Manufacturer to Demo Distributor while the manufacturer remains custodian and the recipient can accept](docs/screenshots/organization-workflow/05-distributor-transfer-pending.png)
 
 </details>
 
@@ -519,7 +550,7 @@ Demo Distributor clicked **Accept custody transfer** and signed the transaction 
 <details>
 <summary>View the distributor as the confirmed custodian</summary>
 
-![Batch at Distributor stage with Demo Distributor as current custodian and an accepted manufacturer-to-distributor transfer in history](docs/screenshots/pr-5/06-distributor-transfer-accepted.png)
+![Batch at Distributor stage with Demo Distributor as current custodian and an accepted manufacturer-to-distributor transfer in history](docs/screenshots/organization-workflow/06-distributor-transfer-accepted.png)
 
 </details>
 
@@ -530,7 +561,7 @@ After the administrator had registered Demo Retailer, the distributor entered th
 <details>
 <summary>View the retailer transfer awaiting acceptance</summary>
 
-![Pending transfer from Demo Distributor to Demo Retailer with the distributor still holding custody](docs/screenshots/pr-5/07-retailer-transfer-pending.png)
+![Pending transfer from Demo Distributor to Demo Retailer with the distributor still holding custody](docs/screenshots/organization-workflow/07-retailer-transfer-pending.png)
 
 </details>
 
@@ -541,7 +572,7 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 <details>
 <summary>View the final retailer record and complete traceability history</summary>
 
-![Final approved batch held by Demo Retailer with the completed creation, inspection, and two accepted custody transfers in chronological order](docs/screenshots/pr-5/08-retailer-final-custody.png)
+![Final approved batch held by Demo Retailer with the completed creation, inspection, and two accepted custody transfers in chronological order](docs/screenshots/organization-workflow/08-retailer-final-custody.png)
 
 </details>
 
@@ -551,7 +582,7 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 
 `npm run build` produces `frontend/dist/`; `npm run preview` serves that build locally. Configure `VITE_*` settings before building. A production host must serve the static assets and reverse-proxy `/api` to the backend on the same origin; the Vite proxy is a development/preview convenience and is not part of the static output. The browser and backend must use the same contract deployment and Ethereum network. For Sepolia, deploy the contracts there, configure the backend RPC and addresses, set the frontend chain ID to `11155111`, and select Sepolia in MetaMask. No deployment is performed automatically.
 
-### Implementation status and next PRs
+### Feature coverage
 
 | Component | Status |
 | --- | --- |
@@ -559,11 +590,11 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 | `ProductTraceability` (UC-03 to UC-08, FR-04 to FR-14, NFR-01, NFR-04, NFR-05, NFR-10) | Implemented and tested |
 | Read API in `backend/` (serial, batch, and history) | Implemented and tested |
 | IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented; automated adapter/API tests and manual dApp verification with real local Kubo |
-| Role-based React + MetaMask organization dApp (PR #5) | Implemented; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
-| Public serial/batch verification page and QR generation (PR #6, UC-09, UC-10, FR-15, FR-16, NFR-08) | Implemented; typechecks and builds. No automated tests, not yet verified by hand |
-| Final end-to-end walkthrough and deployment | Local organization flow verified; public QR flow, real Pinata, testnet deployment, and production hosting remain pending |
+| Role-based React + MetaMask organization dApp | Implemented; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
+| Public serial/batch verification page and QR generation (UC-09, UC-10, FR-15, FR-16, NFR-08) | Implemented; automated route, navigation, QR-link, document-comparison, and browser integration checks with real local Hardhat and Kubo |
+| Deployment | Local Hardhat supported; hosted use requires a reachable Ethereum RPC, an IPFS provider, HTTPS, and frontend/API routing configuration |
 
-PR #4 (IPFS reports) and PR #5 (organization workspace) are merged into `main`. PR #6 adds wallet-free public verification and QR access.
+The system provides wallet-based organization workflows, IPFS inspection report storage, and wallet-free public verification through serial and batch QR links. The local organization demonstration and automated checks cover the implemented application; production deployment depends on the selected hosting, network, and storage configuration.
 
 ## 4. Third-party libraries
 
@@ -592,7 +623,7 @@ The architecture is designed to separate user interaction, business logic, block
 
 **Web application (React)**
 
-The implemented React organization workspace connects to MetaMask, reads organization permissions from the registry, and provides administration, batch registration, inspection, custody transfer, and traceability views. Transactions are signed in the connected wallet. Batch details/history and PDF report storage/retrieval use the backend API. A wallet-free consumer page at `/verify` and QR codes that open it are added in PR #6.
+The implemented React organization workspace connects to MetaMask, reads organization permissions from the registry, and provides administration, batch registration, inspection, custody transfer, and traceability views. Transactions are signed in the connected wallet. Batch details/history and PDF report storage/retrieval use the backend API. The wallet-free consumer page at `/verify` provides product verification through serial and batch QR links.
 
 **MetaMask**
 

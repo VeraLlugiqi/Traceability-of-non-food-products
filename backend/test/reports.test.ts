@@ -84,6 +84,7 @@ describe("GET /api/reports/:cid", () => {
     assert.equal(response.headers["content-type"], "application/pdf");
     assert.equal(response.headers["x-content-sha256"], sha256);
     assert.equal(response.headers["x-content-type-options"], "nosniff");
+    assert.equal(response.headers["cache-control"], "public, max-age=31536000, immutable");
     assert.deepEqual(response.body, pdfBytes);
   });
 
@@ -125,6 +126,30 @@ describe("GET /api/batches/:batchId/report", () => {
 
     assert.equal(response.status, 200);
     assert.deepEqual(response.body, pdfBytes);
+    assert.equal(response.headers["cache-control"], "no-store");
+  });
+
+  it("returns the new PDF after another inspection without treating the latest-report URL as immutable", async () => {
+    const { app, chain, ipfs } = reportApp();
+    const changed = Buffer.from("%PDF-new inspection report");
+    const changedCid = fakeCid(changed);
+    ipfs.files.set(cid, pdfBytes);
+    ipfs.files.set(changedCid, changed);
+    chain.inspections = [{ ...chain.inspections[0], reportRef: `ipfs://${cid}` }];
+    const first = await request(app).get(`/api/batches/${batchId}/report`).responseType("blob");
+    assert.equal(first.status, 200);
+    assert.equal(first.headers["cache-control"], "no-store");
+    assert.deepEqual(first.body, pdfBytes);
+
+    chain.inspections.push({ ...chain.inspections[0], reportRef: `ipfs://${changedCid}`, inspectedAt: chain.inspections[0].inspectedAt + 1n });
+    const latest = await request(app).get(`/api/batches/${batchId}/report`).responseType("blob");
+    assert.equal(latest.status, 200);
+    assert.equal(latest.headers["cache-control"], "no-store");
+    assert.deepEqual(latest.body, changed);
+
+    const original = await request(app).get(`/api/reports/${cid}`).responseType("blob");
+    assert.equal(original.headers["cache-control"], "public, max-age=31536000, immutable");
+    assert.deepEqual(original.body, pdfBytes);
   });
 
   it("returns 404 when the batch has no inspection", async () => {
