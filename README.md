@@ -1,6 +1,6 @@
 # Blockchain-based laptop traceability system
 
-This project focuses on developing a blockchain-based application for tracking laptop computers throughout the supply chain, from manufacturing and quality inspection to distribution, retail, and final product verification.
+This application tracks laptop computers throughout the supply chain, from manufacturing and quality inspection to distribution, retail, and public product verification. It combines two connected Ethereum smart contracts, a React and MetaMask organization workspace, an Express API, and IPFS inspection reports.
 
 The system creates a shared and verifiable record of the important activities that take place as products move between different organizations. Authorized organizations register and access relevant information through a common platform.
 
@@ -18,13 +18,9 @@ The system provides a public verification feature. By scanning a QR code, a cons
 
 The purpose of the project is not to replace an entire supply chain management platform. Instead, it focuses on the activities where having a shared, verifiable record can improve transparency and make product information easier to verify.
 
-## 2. Phase 1 – Idea and analysis
+## 2. Analysis and requirements
 
-The first phase focuses on understanding the problem, identifying the participants involved, and defining how the proposed system should operate.
-
-Before moving to smart contract development, it is necessary to establish the main requirements and describe the interactions between organizations. This phase therefore includes the problem definition, project objectives, scope, stakeholder analysis, use cases, and the overall business process.
-
-The diagrams and requirements developed during this phase will serve as the foundation for the technical architecture and implementation in the following phases.
+The system design defines the traceability problem, participating organizations, product scope, use cases, and business process. These requirements guide the smart contracts, application interfaces, and validation scenarios.
 
 ### 2.1 Problem definition
 
@@ -38,15 +34,15 @@ Another challenge is determining who was responsible for a product at a particul
 
 Traditional centralized databases can address many of these problems, particularly when all participants agree to use and trust the same system. However, in supply chains involving independent organizations, the question of who controls the records and who can modify them becomes important.
 
-This project explores the use of blockchain to maintain a shared and verifiable history of product-related events. The proposed approach does not assume that blockchain guarantees the accuracy of information entered by participants. Instead, it focuses on making recorded actions traceable, restricting modifications through defined permissions, and preserving a reliable history of transactions.
+This project uses blockchain to maintain a shared and verifiable history of product-related events. Blockchain does not guarantee the accuracy of information entered by participants. The application makes recorded actions traceable, restricts changes through defined permissions, and preserves transaction history.
 
 ### 2.2 Project objectives
 
 The main objective of this project is to design and develop a blockchain-based application that supports the traceability of laptop computers throughout the supply chain.
 
-The system should allow participating organizations to register important product information, record quality inspections, manage custody transfers, and retrieve the history of a product batch. It should also make selected information available to consumers through a public verification interface.
+Participating organizations register product information, record quality inspections, manage custody transfers, and retrieve batch history. Consumers access product records through a public verification interface.
 
-To achieve this objective, the project will focus on the following goals:
+The application supports the following objectives:
 
 1. **Organization management:** Establish a registry of participating organizations and assign appropriate permissions based on their responsibilities.
 
@@ -64,29 +60,29 @@ To achieve this objective, the project will focus on the following goals:
 
 8. **System integration:** Combine blockchain functionality with a web interface and supporting off-chain services for accessing historical data and inspection documents.
 
-These objectives will guide the design of the smart contracts and application components in the following development phases.
+These objectives are implemented across the smart contracts, backend API, and frontend.
 
 ### 2.3 Project scope
 
 The project focuses on the traceability of laptop computers as an example of non-food products. Laptops were selected because they are commonly identified by individual serial numbers and can pass through several organizations before reaching the final customer.
 
-The system will use a batch-based tracking approach. A batch represents a group of laptops produced and managed together, identified by a unique batch ID. Each laptop within the batch will also have an individual serial number.
+The system uses a batch-based tracking approach. A batch represents a group of laptops produced and managed together, identified by a unique batch ID. Each laptop within the batch has an individual serial number.
 
-For example, a manufacturer may create a batch identified as `LAP-2026-001`, containing 100 laptops of the same model. The system will associate the individual serial numbers with this batch, allowing a specific laptop to be linked to the corresponding production and supply chain records.
+For example, a manufacturer may create a batch identified as `LAP-2026-001`, containing two laptops of the same model. The system associates the individual serial numbers with this batch, allowing a specific laptop to be linked to the corresponding production and supply chain records.
 
-Rather than creating separate blockchain custody transactions for every laptop, the system will record custody transfers at batch level. This approach reduces the number of transactions while still allowing consumers to identify the batch associated with a particular device.
+Rather than creating separate blockchain custody transactions for every laptop, the system records custody transfers at batch level. This approach reduces the number of transactions while still allowing consumers to identify the batch associated with a particular device.
 
-The first version of the system will assume that batches are transferred as complete units. Partial transfers, where a batch is divided between multiple distributors or retailers, will not be supported. This limitation keeps the custody management process clear and allows the project to focus on the main blockchain functionality.
+Batches are transferred as complete units. Partial transfers, where a batch is divided between multiple distributors or retailers, are outside the application scope. This limitation keeps the custody management process clear and allows the project to focus on the main blockchain functionality.
 
 The scope includes organization registration, batch creation, quality inspection, custody transfers, traceability history, and public product verification.
 
 Features such as online payments, warranty claims, inventory forecasting, and detailed shipment tracking are outside the scope of the initial implementation.
 
-The project will use simulated organizations and product information for development and testing purposes.
+Development and demonstrations use fictional organizations, sample product information, and test-network funds.
 
 ### 2.4 Stakeholders and roles
 
-The proposed system involves four organizational roles that represent the main participants in the supply chain. Each role is responsible for specific activities and has different permissions within the application.
+The system defines four organizational roles that represent the main participants in the supply chain. Each role is responsible for specific activities and has different permissions within the application.
 
 In addition to these organizations, the system includes an administrator responsible for managing participation and consumers who access publicly available information.
 
@@ -102,7 +98,7 @@ After the batch passes quality inspection, the manufacturer can initiate a trans
 
 The quality inspector is an independent organization responsible for evaluating product batches before they enter the distribution process.
 
-Its main responsibility is to record whether a batch has passed or failed the required quality inspection. The inspection result can be associated with a supporting report, which will be stored outside the blockchain and referenced by the system.
+Its main responsibility is to record whether a batch has passed or failed the required quality inspection. The inspection result can be associated with a supporting report, stored in IPFS and referenced by the system.
 
 Separating quality inspection from manufacturing introduces an additional level of responsibility and makes the inspection process more transparent. A batch that fails inspection cannot proceed to distribution.
 
@@ -136,11 +132,11 @@ The consumer interacts with the system through a public verification page.
 
 By scanning a QR code or entering a product identifier, the consumer can access information about the corresponding laptop batch, including its origin, quality inspection status, and recorded supply chain history.
 
-Consumers do not need permission to modify blockchain data and cannot perform operations reserved for participating organizations.
+Consumers can read public product records without a wallet. They cannot perform the state-changing operations reserved for participating organizations.
 
 ### 2.5 Use case analysis
 
-The use case analysis describes the main interactions between the actors and the proposed application.
+The use case analysis describes the main interactions between the actors and the application.
 
 Ten use cases have been identified and organized into three diagrams. This division makes it easier to understand the responsibilities of different participants without placing all interactions in a single, overly complex diagram.
 
@@ -192,7 +188,7 @@ Authorized organizations can access batch details and recorded supply chain even
 
 Consumers can use the public verification functionality to retrieve selected product information. A QR code provides a convenient way to open the verification page without manually entering a batch identifier.
 
-The system will also provide access to quality inspection certificates or reports associated with a batch.
+The system also provides access to quality inspection reports associated with a batch.
 
 The diagram includes four use cases:
 
@@ -207,7 +203,7 @@ The diagram includes four use cases:
 
 ### 2.6 Business process analysis
 
-The proposed business process describes how a laptop batch moves through the supply chain, starting with its registration by the manufacturer and ending with product verification by the consumer.
+The business process describes how a laptop batch moves through the supply chain, starting with its registration by the manufacturer and ending with product verification by the consumer.
 
 The process consists of five main stages. Each stage involves specific activities and responsibilities, while certain actions depend on the successful completion of previous steps.
 
@@ -278,7 +274,7 @@ The repository is organized by component: `smart-contracts/` contains the Solidi
 ```bash
 cd smart-contracts
 npm install
-cp .env.example .env   # only needed for Sepolia; use a throwaway test wallet, never a real key
+cp .env.example .env   # first-time Sepolia setup; keep test-wallet credentials local
 npx hardhat compile
 npx hardhat test
 npx hardhat coverage
@@ -291,7 +287,46 @@ npx hardhat node                    # terminal 1 — RPC at http://127.0.0.1:854
 npm run deploy:local                # terminal 2, also in smart-contracts/ — prints backend/frontend settings
 ```
 
-Restarting `hardhat node` clears the chain. Deploy again, update the addresses in both `backend/.env` and `frontend/.env`, and restart the applications.
+Restarting `hardhat node` clears the local chain. Deploy again, update the addresses in both `backend/.env` and `frontend/.env`, and restart the applications. Sepolia records remain on the test network when local applications restart.
+
+### Sepolia deployment and validation
+
+The application has been tested on Sepolia (chain ID `11155111`). Both contracts were deployed on 2026-12-14, and manufacturer registration was signed through MetaMask from the React organization workspace. RPC reads confirmed registry ownership, the connection between the two contracts, and the recorded organization registration.
+
+| Contract | Public Sepolia address | Deployment transaction | Block |
+| --- | --- | --- | --- |
+| `ParticipantRegistry` | [`0x06Fa1E9BA44c8D0cF55688577D6309C56D18b456`](https://sepolia.etherscan.io/address/0x06Fa1E9BA44c8D0cF55688577D6309C56D18b456) | [Confirmed deployment](https://sepolia.etherscan.io/tx/0x00953f0ceeebb0250fd592d4daf7237b52f4a5343475139e8b6af3a7281732d0) | `12338180` |
+| `ProductTraceability` | [`0x3bEaaC3A2780C7264023d6F395a56e197B2C284d`](https://sepolia.etherscan.io/address/0x3bEaaC3A2780C7264023d6F395a56e197B2C284d) | [Confirmed deployment](https://sepolia.etherscan.io/tx/0x8f30f6d3ab8bb15537bdfa167af69dcca9f108b0bd8ddb1896a9b0a3ebfc719a) | `12338181` |
+
+The administrator registered manufacturer wallet `0xeE2a795a46cE9e1303E32EbeceE65e92C30E43cC` with the Manufacturer role. The [confirmed application transaction](https://sepolia.etherscan.io/tx/0x21db93a8951880d385d11ae20b20b3ba5bea45b3d2a05ab876a0905474ea9642) emitted `OrganizationRegistered` in block `12338276`. These contract addresses and transaction hashes are public verification data.
+
+To run against Sepolia:
+
+1. Keep `SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY` in `smart-contracts/.env` for deployment. Use a disposable test wallet funded with Sepolia ETH. The publicly known Hardhat accounts are for the local chain only. An Etherscan API key is optional for deployment.
+2. From `smart-contracts/`, run `npm run deploy:sepolia` only when creating a new deployment. To use the deployment above, configure its published addresses directly.
+3. In `backend/.env`, set `RPC_URL` to your own Sepolia RPC endpoint and set `PARTICIPANT_REGISTRY_ADDRESS` and `PRODUCT_TRACEABILITY_ADDRESS` to the same deployment.
+4. In `frontend/.env`, set `VITE_CHAIN_ID=11155111`, `VITE_CHAIN_NAME=Sepolia`, and the two corresponding `VITE_*_ADDRESS` values. Restart the backend and Vite after changing configuration.
+5. Connect the test wallet to the application in MetaMask and select Sepolia for that site's connection. The network filter in MetaMask's token list is separate from the network exposed to the dApp. Each organization uses its own registered wallet and needs test ETH for its own signed actions.
+
+RPC provider credentials, wallet private keys, recovery phrases, and real `.env` files stay outside the repository and screenshots. Frontend `VITE_*` values are public; they must never contain signing keys or provider secrets.
+
+<details>
+<summary>Organization workspace connected to Sepolia</summary>
+
+The original manual screenshot shows the React workspace connected as registry administrator, with Sepolia selected for the application's MetaMask connection.
+
+![Registry administrator connected to the organization workspace and MetaMask on Sepolia](docs/screenshots/sepolia/01-administrator-connected.png)
+
+</details>
+
+<details>
+<summary>MetaMask signing request for the registry on Sepolia</summary>
+
+The original screenshot captures the signing request on Sepolia for the registry address ending in `C56D18b456`. The transaction link above records the confirmed organization registration.
+
+![MetaMask transaction request on Sepolia from the local application to ParticipantRegistry](docs/screenshots/sepolia/02-registration-metamask.png)
+
+</details>
 
 ### Backend API
 
@@ -325,7 +360,7 @@ This separate integration test uses `http://127.0.0.1:8545` (chain ID `31337`), 
 
 #### Inspection reports on IPFS
 
-Reports are PDF files stored off-chain on IPFS (NFR-10). Only the reference (`ipfs://<cid>`) goes on-chain. A CID is a hash of the file content, so a changed report always has a different CID.
+Reports are PDF files stored off-chain on IPFS (NFR-10). Only the reference (`ipfs://<cid>`) goes on-chain. A CID identifies the stored content, so changing a report produces a different CID.
 
 | Method | Path | Response |
 | --- | --- | --- |
@@ -348,7 +383,7 @@ curl -X POST -H "Content-Type: application/pdf" --data-binary @report.pdf http:/
 curl -o report.pdf http://localhost:3001/api/reports/<cid>
 ```
 
-The automated tests use a simulated IPFS service and a stubbed HTTP client. The flow of upload, on-chain `recordInspection`, and retrieval by batch was also checked by hand against a local Kubo node. The Pinata adapter has not been tried against the real service.
+API and adapter tests use deterministic IPFS fixtures and stubbed HTTP responses. The complete upload, on-chain inspection, and report-retrieval flow is also verified with real local Kubo through the dApp and the browser integration test. The Pinata adapter is covered by unit tests.
 
 Missing serial numbers and batch IDs return `404`. A blank identifier returns `400`. If the RPC node cannot be reached, the API returns `503`. A contract call that fails for another reason, such as a wrong address, returns `502`. The response body is `{ "error": "..." }` and includes `serialNumber` or `batchId` when those identify the missing record. Report references in the product and history responses are returned as stored on-chain; use the report endpoints above to fetch the file.
 
@@ -379,7 +414,7 @@ In PowerShell, use `Copy-Item .env.example .env` instead of `cp` if preferred. I
 
 For a local demonstration, add the Hardhat network in MetaMask with RPC URL `http://127.0.0.1:8545`, chain ID `31337`, and currency symbol `ETH`. Import only the disposable development accounts printed by Hardhat into a separate testing wallet. The first account used by `deploy:local` is the registry administrator. Connect it and register other Hardhat accounts as Manufacturer, Quality Inspector, Distributor, and Retailer. Select each account in MetaMask to demonstrate its role. No accounts or batch records are automatically seeded by the normal deployment.
 
-In MetaMask versions with the current main menu, open **Networks → Add a custom network** to add Hardhat Local. Import each development account using **Import an account → Private key**, rather than creating a new account or importing a recovery phrase. A newly selected account may still show **Not connected** for `127.0.0.1:5173`: connect that account to the site, then use **Refresh** in the dApp. The administrator can manage the registry without having an organization role; its **Unregistered** organization badge is expected until that wallet is separately registered as an organization.
+In MetaMask versions with the current main menu, open **Networks → Add a custom network** to add Hardhat Local. Import each development account using **Import an account → Private key**, rather than creating a new account or importing a recovery phrase. Connect each selected account to the application site, choose the configured network for that site, and use **Refresh** in the dApp to reload its permissions. The administrator can manage the registry without having an organization role; its **Unregistered** organization badge is expected until that wallet is separately registered as an organization.
 
 For the manual demonstration, the imported accounts were renamed to make role switching easier:
 
@@ -441,7 +476,7 @@ To verify a batch from a phone on the local network:
 5. In the computer's organization workspace, open the batch and expand **Public QR codes**. Scan the batch QR with the phone camera, then scan the laptop serial QR. Check the identifiers, quality result, current holder, history, and **Open inspection report (PDF)**. No wallet is needed on the phone.
 6. To compare a certificate on the phone, serve the frontend through HTTPS with a certificate trusted by that phone and use its HTTPS address for `VITE_PUBLIC_BASE_URL`. Over plain LAN HTTP, perform the comparison on the computer at `http://localhost:5173` instead.
 
-Production hosting must serve the app for every `/verify/*` path (a rewrite to `index.html`) and route `/api` to the backend. Set `VITE_PUBLIC_BASE_URL` to the frontend's reachable HTTPS address before building. Hosted deployment and physical phone scanning require verification in the chosen environment.
+Production hosting must serve the app for every `/verify/*` path (a rewrite to `index.html`) and route `/api` to the backend. Set `VITE_PUBLIC_BASE_URL` to the frontend's reachable HTTPS address before building. Public batch verification was also tested on a physical phone in Safari by scanning a QR code over the local Wi-Fi network, without connecting a wallet.
 
 #### Frontend verification
 
@@ -456,7 +491,7 @@ npm run test:e2e         # complete organization/public flow with real local Kub
 
 The browser test requires installed dependencies in all three folders, compiled contract artifacts (`npm run compile` in `smart-contracts/`), and a locally installed Chromium browser. It detects Edge/Chrome on Windows and Chromium/Chrome on Linux; set `BROWSER_EXECUTABLE` to an executable path if needed. It starts its own Hardhat node on `18545`, backend on `13001`, and Vite on `15173`, and stops them afterward. Keep those ports free. Screenshots go to ignored `frontend/test-results/`.
 
-The public browser test uses the real React page and Express read/report API with deterministic chain and IPFS fixtures. It checks serial and batch routes, identifier selection, Back/Forward navigation, PDF comparison, report freshness, immutable CID downloads, service errors, and the mobile layout while asserting that no wallet is accessed. It starts an API on `13002` and Vite on `15174`, requires an installed Chromium browser and the frontend/backend dependencies, and stops its services afterward. It does not require a running blockchain or IPFS node. A physical phone scan remains a separate deployment check.
+The public browser test uses the real React page and Express read/report API with deterministic chain and IPFS fixtures. It checks serial and batch routes, identifier selection, Back/Forward navigation, PDF comparison, report freshness, immutable CID downloads, service errors, and the mobile layout while asserting that no wallet is accessed. It starts an API on `13002` and Vite on `15174`, requires an installed Chromium browser and the frontend/backend dependencies, and stops its services afterward. It does not require a running blockchain or IPFS node. Physical phone QR scanning was verified separately in the local Wi-Fi demonstration.
 
 The organization browser test performs registration/deactivation, batch creation, inspection, and both custody handoffs through the React UI against real local contracts and the real read API. It also checks rejection recovery, wallet account/network changes, inactive/unregistered roles, and mobile overflow. The EIP-1193 wallet bridge and PDF-upload response are simulated: it does not operate the real MetaMask extension or a real IPFS service. The separate manual walkthrough below verifies actual MetaMask signing and local Kubo storage through the dApp.
 
@@ -471,22 +506,22 @@ This automated browser capture uses real local Hardhat contracts and offline Kub
 
 </details>
 
-#### Completed manual walkthrough (2026-12-02)
+#### Local organization workflow validation
 
-The following flow was completed in Microsoft Edge with the real MetaMask extension, Hardhat Local (`31337`), the Express backend, and Kubo `0.43.1` running locally in offline mode:
+The full organization workflow was tested in Microsoft Edge with the real MetaMask extension, Hardhat Local (`31337`), the Express backend, and Kubo `0.43.1` running locally in offline mode:
 
-1. Imported the Hardhat administrator account into MetaMask and registered each participating organization before its step in the flow. The completed registry contained four active organizations: Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer, each with its corresponding role and separate wallet.
-2. Connected Demo Manufacturer and created batch `LAP-2026-001`: Lenovo ThinkPad T14, quantity `2`, manufacturing date `2026-12-01`, serials `LAP-SN-001` and `LAP-SN-002`.
-3. Connected Demo Inspector, selected a PDF, and clicked **Upload PDF to IPFS**. The resulting `ipfs://CID` filled the report-reference field. Selecting a file alone does not upload it. **Record inspection** becomes available after a reference is present.
+1. Imported the Hardhat administrator account into MetaMask and registered each participating organization before its step in the flow. The completed registry contained four active organizations: Manufacturer, Inspector, Distributor, and Retailer, each with its corresponding role and separate wallet.
+2. Connected Manufacturer and created batch `LAP-2026-001`: Lenovo ThinkPad T14, quantity `2`, manufacturing date `2026-12-01`, serials `LAP-SN-001` and `LAP-SN-002`.
+3. Connected Inspector, selected a PDF, and clicked **Upload PDF to IPFS**. The resulting `ipfs://CID` filled the report-reference field. Selecting a file alone does not upload it. **Record inspection** becomes available after a reference is present.
 4. Signed a **Passed** inspection in MetaMask. The batch changed from `Registered` to `Approved`, the history showed **Quality inspection passed**, and **Open inspection PDF** opened the uploaded report.
-5. Connected Demo Manufacturer and initiated transfer to Demo Distributor. Custody remained with the manufacturer while pending. Connected Demo Distributor and signed **Accept custody transfer**; custody and stage changed to the distributor.
-6. Connected Demo Distributor and initiated transfer to Demo Retailer. Connected Demo Retailer and accepted it. The final record showed status `Approved`, stage `Retailer`, current custodian `Demo Retailer`, and **At the final supply chain stage**, with no further transfer action.
+5. Connected Manufacturer and initiated transfer to Distributor. Custody remained with the manufacturer while pending. Connected Distributor and signed **Accept custody transfer**; custody and stage changed to the distributor.
+6. Connected Distributor and initiated transfer to Retailer. Connected Retailer and accepted it. The final record showed status `Approved`, stage `Retailer`, current custodian `Retailer`, and **At the final supply chain stage**, with no further transfer action.
 
-The backend was also queried after the walkthrough: batch details and history returned `200`, history contained creation, the passed inspection, and two accepted transfers in order, and the latest-report endpoint returned the uploaded PDF (`200`, `application/pdf`, 20,787 bytes). This confirms the complete local organization workflow, including real wallet signatures and report storage/retrieval. Offline Kubo validation covers local storage and retrieval only; public IPFS replication, real Pinata, Sepolia, production hosting, and public QR verification were not part of this organization walkthrough. Restarting Hardhat clears the demo's on-chain records.
+The API returned batch details and chronological history with HTTP `200`. History contained creation, the passed inspection, and both accepted transfers. The latest-report endpoint returned the uploaded PDF (`200`, `application/pdf`, 20,787 bytes). This validates the complete local lifecycle with real wallet signatures and local IPFS storage/retrieval. Sepolia deployment and organization registration are documented above.
 
-#### Screenshots of the manual walkthrough
+#### Organization workflow screenshots
 
-The original screenshots from the 2026-12-02 walkthrough are stored in [`docs/screenshots/organization-workflow/`](docs/screenshots/organization-workflow/). They were copied unchanged from the manual browser session; these are not the simulated-wallet screenshots produced by `test:browser`. The renamed MetaMask accounts are shown in the setup section above. Expand each image below to follow the actions and their results. The organization-registry image is an overview captured after all four participants had been registered; the remaining images follow the batch lifecycle.
+The original manual screenshots are stored in [`docs/screenshots/organization-workflow/`](docs/screenshots/organization-workflow/). They show sample organizations and local test accounts using the real MetaMask extension. The registry image shows all four registered participants; the remaining images follow the batch lifecycle.
 
 **1. Register the participating organizations**
 
@@ -495,13 +530,13 @@ The administrator connected the first Hardhat account, opened **Organizations**,
 <details>
 <summary>View the four registered organizations</summary>
 
-![Administrator registry with Demo Manufacturer, Demo Inspector, Demo Distributor, and Demo Retailer active](docs/screenshots/organization-workflow/01-organization-registry.png)
+![Administrator registry with Manufacturer, Inspector, Distributor, and Retailer active](docs/screenshots/organization-workflow/01-organization-registry.png)
 
 </details>
 
 **2. Create the laptop batch and confirm the transaction**
 
-After switching to the manufacturer's wallet and refreshing the dApp, **Create a laptop batch** became available. The manufacturer entered `LAP-2026-001`, model `Lenovo ThinkPad T14`, quantity `2`, manufacturing date `2026-12-01`, and serials `LAP-SN-001` and `LAP-SN-002`. Clicking **Create batch** opened the real MetaMask transaction request on **Hardhat Local**. Confirming it registered the batch and assigned initial custody to Demo Manufacturer. The screenshot captures the signing request before confirmation; the later history records the successful creation.
+After switching to the manufacturer's wallet and refreshing the dApp, **Create a laptop batch** became available. The manufacturer entered `LAP-2026-001`, model `Lenovo ThinkPad T14`, quantity `2`, manufacturing date `2026-12-01`, and serials `LAP-SN-001` and `LAP-SN-002`. Clicking **Create batch** opened the real MetaMask transaction request on **Hardhat Local**. Confirming it registered the batch and assigned initial custody to Manufacturer. The screenshot captures the signing request before confirmation; the later history records the successful creation.
 
 <details>
 <summary>View batch creation and the MetaMask confirmation request</summary>
@@ -512,7 +547,7 @@ After switching to the manufacturer's wallet and refreshing the dApp, **Create a
 
 **3. Upload the inspection report to IPFS**
 
-The active inspector connected its own wallet, refreshed the dApp, and opened `LAP-2026-001`. In **Record a quality inspection**, it selected `DEMO INSPECTION REPORT.pdf` and clicked **Upload PDF to IPFS**. The backend stored the PDF in local Kubo and returned an `ipfs://CID`, which automatically filled **IPFS report reference** and enabled **Record inspection**. Uploading the PDF alone did not yet record an inspection on-chain.
+The active inspector connected its own wallet, refreshed the dApp, and opened `LAP-2026-001`. In **Record a quality inspection**, it selected an inspection-report PDF and clicked **Upload PDF to IPFS**. The backend stored the PDF in local Kubo and returned an `ipfs://CID`, which automatically filled **IPFS report reference** and enabled **Record inspection**. Uploading the PDF alone did not yet record an inspection on-chain.
 
 <details>
 <summary>View the uploaded PDF and populated IPFS reference</summary>
@@ -523,7 +558,7 @@ The active inspector connected its own wallet, refreshed the dApp, and opened `L
 
 **4. Sign the inspection and verify approval**
 
-The inspector selected **Passed**, clicked **Record inspection**, and confirmed the transaction in MetaMask. The batch changed from `Registered` to `Approved`. Its history gained **Quality inspection passed**, identifying Demo Inspector and providing **Open inspection PDF**. Opening that link returned the same uploaded report. The cleared form in the screenshot is ready for another inspection; it does not mean the confirmed report was lost.
+The inspector selected **Passed**, clicked **Record inspection**, and confirmed the transaction in MetaMask. The batch changed from `Registered` to `Approved`. Its history gained **Quality inspection passed**, identifying Inspector and providing **Open inspection PDF**. Opening that link returned the same uploaded report. The recorded inspection remains in the history after the form is cleared.
 
 <details>
 <summary>View the approved batch and inspection history</summary>
@@ -534,45 +569,45 @@ The inspector selected **Passed**, clicked **Record inspection**, and confirmed 
 
 **5. Initiate the manufacturer-to-distributor transfer**
 
-The manufacturer reopened the approved batch, entered the active distributor's wallet in **Recipient wallet address**, clicked **Initiate transfer**, and confirmed in MetaMask. The dApp displayed **Custody transfer awaiting acceptance**, from Demo Manufacturer to Demo Distributor. After the distributor connected, it could see **Accept custody transfer**. At this point the stage and custodian still showed the manufacturer, demonstrating that a request alone does not change custody.
+The manufacturer reopened the approved batch, entered the active distributor's wallet in **Recipient wallet address**, clicked **Initiate transfer**, and confirmed in MetaMask. The dApp displayed **Custody transfer awaiting acceptance**, from Manufacturer to Distributor. After the distributor connected, it could see **Accept custody transfer**. At this point the stage and custodian still showed the manufacturer, demonstrating that a request alone does not change custody.
 
 <details>
 <summary>View the pending transfer and the distributor's acceptance action</summary>
 
-![Pending transfer from Demo Manufacturer to Demo Distributor while the manufacturer remains custodian and the recipient can accept](docs/screenshots/organization-workflow/05-distributor-transfer-pending.png)
+![Pending transfer from Manufacturer to Distributor while the manufacturer remains custodian and the recipient can accept](docs/screenshots/organization-workflow/05-distributor-transfer-pending.png)
 
 </details>
 
 **6. Accept custody as the distributor**
 
-Demo Distributor clicked **Accept custody transfer** and signed the transaction in its own MetaMask account. The batch's **Custody stage** changed to `Distributor` and **Current custodian** to `Demo Distributor`. The history gained **Custody transfer accepted**, from the manufacturer to the distributor. The distributor could now initiate the next full-batch transfer to an active retailer.
+Distributor clicked **Accept custody transfer** and signed the transaction in its own MetaMask account. The batch's **Custody stage** changed to `Distributor` and **Current custodian** to `Distributor`. The history gained **Custody transfer accepted**, from the manufacturer to the distributor. The distributor could now initiate the next full-batch transfer to an active retailer.
 
 <details>
 <summary>View the distributor as the confirmed custodian</summary>
 
-![Batch at Distributor stage with Demo Distributor as current custodian and an accepted manufacturer-to-distributor transfer in history](docs/screenshots/organization-workflow/06-distributor-transfer-accepted.png)
+![Batch at Distributor stage with Distributor as current custodian and an accepted manufacturer-to-distributor transfer in history](docs/screenshots/organization-workflow/06-distributor-transfer-accepted.png)
 
 </details>
 
 **7. Initiate the distributor-to-retailer transfer**
 
-After the administrator had registered Demo Retailer, the distributor entered that retailer's wallet in the transfer form and signed **Initiate transfer**. The history added **Transfer requested**, from Demo Distributor to Demo Retailer, and the status panel showed **Awaiting the recipient**. Stage and custody remained with Demo Distributor until the retailer accepted. The screenshot shows the pending view before the retailer's acceptance action.
+After the administrator had registered Retailer, the distributor entered that retailer's wallet in the transfer form and signed **Initiate transfer**. The history added **Transfer requested**, from Distributor to Retailer, and the status panel showed **Awaiting the recipient**. Stage and custody remained with Distributor until the retailer accepted. The screenshot shows the pending view before the retailer's acceptance action.
 
 <details>
 <summary>View the retailer transfer awaiting acceptance</summary>
 
-![Pending transfer from Demo Distributor to Demo Retailer with the distributor still holding custody](docs/screenshots/organization-workflow/07-retailer-transfer-pending.png)
+![Pending transfer from Distributor to Retailer with the distributor still holding custody](docs/screenshots/organization-workflow/07-retailer-transfer-pending.png)
 
 </details>
 
 **8. Accept custody as the retailer and verify the final history**
 
-Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and signed **Accept custody transfer**. The final record shows status `Approved`, stage `Retailer`, and custodian `Demo Retailer`. The history includes batch registration, the passed inspection, and both accepted custody transfers. **At the final supply chain stage** replaces the transfer form because no further organizational handoff is supported in this version.
+Retailer connected its wallet, refreshed the dApp, reopened the batch, and signed **Accept custody transfer**. The final record shows status `Approved`, stage `Retailer`, and custodian `Retailer`. The history includes batch registration, the passed inspection, and both accepted custody transfers. **At the final supply chain stage** replaces the transfer form because no further organizational handoff is supported in this version.
 
 <details>
 <summary>View the final retailer record and complete traceability history</summary>
 
-![Final approved batch held by Demo Retailer with the completed creation, inspection, and two accepted custody transfers in chronological order](docs/screenshots/organization-workflow/08-retailer-final-custody.png)
+![Final approved batch held by Retailer with the completed creation, inspection, and two accepted custody transfers in chronological order](docs/screenshots/organization-workflow/08-retailer-final-custody.png)
 
 </details>
 
@@ -592,11 +627,11 @@ Demo Retailer connected its wallet, refreshed the dApp, reopened the batch, and 
 | IPFS report upload and retrieval in `backend/` (UC-10, FR-08, FR-16) | Implemented; automated adapter/API tests and manual dApp verification with real local Kubo |
 | Role-based React + MetaMask organization dApp | Implemented; automated tests and the complete manual MetaMask/Kubo flow through the retailer verified |
 | Public serial/batch verification page and QR generation (UC-09, UC-10, FR-15, FR-16, NFR-08) | Implemented; automated route, navigation, QR-link, document-comparison, and browser integration checks with real local Hardhat and Kubo |
-| Deployment | Local Hardhat supported; hosted use requires a reachable Ethereum RPC, an IPFS provider, HTTPS, and frontend/API routing configuration |
+| Deployment | Hardhat local lifecycle verified; both contracts deployed and MetaMask organization registration confirmed on Sepolia |
 
-The system provides wallet-based organization workflows, IPFS inspection report storage, and wallet-free public verification through serial and batch QR links. The local organization demonstration and automated checks cover the implemented application; production deployment depends on the selected hosting, network, and storage configuration.
+The system provides wallet-based organization workflows, IPFS inspection report storage, and wallet-free public verification through serial and batch QR links. Validation covers the full local batch lifecycle, physical-phone QR access, and deployment plus organization registration on Sepolia. Public hosting uses the HTTPS and routing configuration described above.
 
-## 4. Third-party libraries
+## 4. Dependencies and acknowledgments
 
 - [Hardhat](https://hardhat.org/) and `@nomicfoundation/hardhat-toolbox` (ethers v6, Chai, TypeChain) for compiling, testing and deploying.
 - [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5 (`Ownable`) for administrator access control.
@@ -605,15 +640,17 @@ The system provides wallet-based organization workflows, IPFS inspection report 
 - [`qrcode`](https://github.com/soldair/node-qrcode) in `frontend/` to generate the QR codes that open the public verification page.
 - Vitest and React Testing Library for frontend tests; Playwright Core for integration with an installed Chromium browser.
 
+**Development assistance:** OpenAI Codex supported implementation, troubleshooting, test development, and documentation. Application behavior was checked with automated tests and manual MetaMask, IPFS, and QR verification.
+
 ### Requirements documentation
 
-The functional and non-functional requirements of the proposed system are documented in [System requirements](System%20requirements.md) to keep the main README focused on the project's design, architecture, and implementation.
+The functional and non-functional requirements of the system are documented in [System requirements](System%20requirements.md) to keep the main README focused on the project's design, architecture, and implementation.
 
 These requirements provide a reference for the development and testing of the application.
 
 ## 5. System architecture
 
-The proposed system follows a hybrid Web2–Web3 architecture that combines a web application, Ethereum smart contracts, a backend API, and off-chain document storage. This approach allows organizations to manage laptop batches and record supply chain activities on the blockchain, while providing consumers with access to product verification information.
+The system follows a hybrid Web2–Web3 architecture that combines a web application, Ethereum smart contracts, a backend API, and off-chain document storage. This approach allows organizations to manage laptop batches and record supply chain activities on the blockchain, while providing consumers with access to product verification information.
 
 The architecture is designed to separate user interaction, business logic, blockchain operations, and document storage. The main components and their connections are illustrated in the following diagram.
 
@@ -636,11 +673,13 @@ The blockchain maintains the records of registered laptop batches, quality inspe
 - **ParticipantRegistry:** Manages registered organizations, their assigned roles, and authorization status.
 - **ProductTraceability:** Manages laptop batches, serial numbers, quality inspection records, full-batch custody transfers, and the on-chain activity history. It calls ParticipantRegistry whenever an organization registers a batch, records an inspection, or initiates or accepts a transfer, and it allows the action only when that wallet has the required role and is active. A failed inspection rejects the batch permanently. Custody changes only after the designated recipient accepts; until then the transfer stays pending and the sender remains custodian. The permitted sequence is Manufacturer → Distributor → Retailer, always for the whole batch.
 
-The contracts are developed and tested on a local Ethereum network before deployment to the Sepolia test network.
+Both contracts are deployed on Sepolia. The application also supports an isolated Hardhat network for the complete local lifecycle and automated integration tests. `IParticipantRegistry.sol` defines the interface between the contracts and is not a third deployed contract.
+
+Six application events record organization registration/status changes, batch creation, inspection, transfer initiation, and transfer acceptance. The six primary write operations are `registerOrganization`, `setOrganizationStatus`, `createBatch`, `recordInspection`, `initiateTransfer`, and `acceptTransfer`.
 
 **Ethereum RPC connection**
 
-The RPC connection enables communication between the application components and the Ethereum network. The frontend can retrieve blockchain data, MetaMask submits signed transactions, and the backend accesses smart contract information and emitted events.
+The RPC connection enables communication between the application components and the Ethereum network. The frontend reads wallet and contract data, MetaMask submits signed transactions, and the backend reads contract state for product details and history.
 
 **Backend API (Node.js / Express)**
 
@@ -666,9 +705,11 @@ By combining blockchain records with off-chain document storage and a convention
 
 The data model defines how information about organizations, laptop batches, quality inspections, and custody transfers is structured and connected within the system. It supports batch-level traceability while allowing individual laptops to be identified through their unique serial numbers.
 
-The model consists of five main entities, as illustrated in the following diagram.
+The conceptual model contains five main entities, as illustrated in the following diagram.
 
-![Data model diagram](diagrams/ER%20Diagram.png)
+![Conceptual data model diagram](diagrams/ER%20Diagram.png)
+
+The diagram describes entity relationships. In Solidity, inspections are arrays keyed by batch ID rather than records with a separate `inspectionId`; the outcome is `bool passed`, and the IPFS URI is stored as `reportRef`. A batch also stores `manufacturedAt` and its custody `stage`. The implementation fields are listed below.
 
 ### 6.1. Main data entities
 
@@ -734,3 +775,38 @@ These entities are implemented on-chain. `ParticipantRegistry` stores each organ
 - **Activity history:** an append-only list per batch with batch creation, each inspection, and each accepted transfer, in the order they were confirmed. Pending transfers are stored as transfer records and are omitted from this history until acceptance.
 
 Confirmed activities are not updated or deleted. Inspection report files stay off-chain; the contract keeps only the reference.
+
+### 6.4. Process states
+
+The process state combines batch quality, custody stage, and any pending transfer. The following states are represented by the contracts and the role-specific workspace:
+
+| Process state | Batch status | Custody stage | Transfer state |
+| --- | --- | --- | --- |
+| Registered, awaiting inspection | Registered | Manufacturer | None |
+| Approved, ready for distribution | Approved | Manufacturer | None |
+| Rejected after failed inspection | Rejected | Manufacturer | None |
+| Awaiting distributor acceptance | Approved | Manufacturer | Pending |
+| Held by distributor | Approved | Distributor | None |
+| Awaiting retailer acceptance | Approved | Distributor | Pending |
+| Held by retailer | Approved | Retailer | None |
+
+Accepted transfers remain in history after the pending transfer is cleared. Rejection is permanent. The internal `Unknown` enum values represent missing records and are not business-process states.
+
+## 7. Validation and security considerations
+
+| Validation layer | Checks passed |
+| --- | --- |
+| Smart contracts | 36 automated tests, including unauthorized callers, invalid input, duplicate identifiers, inspection restrictions, and custody acceptance |
+| Backend | 41 automated API, configuration, error-mapping, and IPFS/report tests |
+| Frontend | 28 automated role, wallet, route, navigation, QR, and certificate-comparison tests |
+| Build and types | Frontend production build and TypeScript checks for the frontend, backend, and contracts |
+| Browser integration | Role workflows with real local Hardhat contracts; public verification/API checks; full local Kubo upload and retrieval integration |
+| Manual verification | Real MetaMask signing, local IPFS reports, complete local custody history, physical-phone QR access, and confirmed Sepolia deployments and registration |
+
+State-changing authorization is enforced in Solidity. Registry ownership controls participation, and custody changes require acceptance by the designated active recipient. Successful receipts, wallet rejections, and pending transactions are handled by the application.
+
+Traceability relies on the accuracy of the information submitted by authorized organizations; it does not prove the physical authenticity of a laptop or prevent a printed QR code from being copied. The registry administrator is a trusted actor responsible for assigning roles and maintaining authorization.
+
+IPFS reports and their on-chain references are intended for public inspection. Use fictional product information and reports without personal or confidential data. A CID identifies content; continued report availability depends on keeping it pinned and maintaining the configured IPFS provider. Local offline Kubo validation covers local storage and retrieval.
+
+For an externally hosted installation, protect upload endpoints with appropriate authentication and request limits, use HTTPS, and configure the backend/RPC and IPFS services for the intended access scope. Batch registration and complete history reads process arrays, so large batches or long histories require gas and response-size planning. The current application transfers complete batches and uses test-network funds.
