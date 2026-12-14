@@ -319,15 +319,6 @@ The original manual screenshot shows the React workspace connected as registry a
 
 </details>
 
-<details>
-<summary>MetaMask signing request for the registry on Sepolia</summary>
-
-The original screenshot captures the signing request on Sepolia for the registry address ending in `C56D18b456`. The transaction link above records the confirmed organization registration.
-
-![MetaMask transaction request on Sepolia from the local application to ParticipantRegistry](docs/screenshots/sepolia/02-registration-metamask.png)
-
-</details>
-
 ### Backend API
 
 The API reads contract state and stores inspection reports on IPFS. It does not submit blockchain transactions, serve the React app, or generate QR codes. The inspector signs `recordInspection` in their own wallet.
